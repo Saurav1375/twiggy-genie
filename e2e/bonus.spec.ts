@@ -56,6 +56,9 @@ test("voice controls use selected language, populate chat and read reply aloud",
     Object.defineProperty(window, "speechSynthesis", {
       value: {
         cancel() {},
+        getVoices() {
+          return [{}];
+        },
         speak(message: any) {
           (window as any).__spoken = { text: message.text, lang: message.lang };
         },
@@ -81,4 +84,49 @@ test("voice controls use selected language, populate chat and read reply aloud",
   expect(await page.evaluate(() => (window as any).__spoken.lang)).toBe(
     "hi-IN",
   );
+});
+
+test("recorded-audio fallback populates the composer", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "mediaDevices", {
+      value: { getUserMedia: async () => ({ getTracks: () => [] }) },
+      configurable: true,
+    });
+    class RecorderMock {
+      static isTypeSupported() {
+        return true;
+      }
+      state = "inactive";
+      mimeType = "audio/webm";
+      ondataavailable?: (value: any) => void;
+      onstop?: () => void;
+      start() {
+        this.state = "recording";
+      }
+      stop() {
+        this.state = "inactive";
+        this.ondataavailable?.({
+          data: new Blob(["audio"], { type: "audio/webm" }),
+        });
+        this.onstop?.();
+      }
+    }
+    Object.defineProperty(window, "MediaRecorder", {
+      value: RecorderMock,
+      configurable: true,
+    });
+  });
+  await page.route("**/api/voice/transcribe", async (route) => {
+    expect(route.request().headers()["content-type"]).toContain("audio/webm");
+    await route.fulfill({
+      json: { text: "a spicy vegetarian meal under 300" },
+    });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Try a demo account" }).click();
+  await page.getByRole("button", { name: "Record audio" }).click();
+  await page.getByRole("button", { name: "Stop recording" }).click();
+  await expect(
+    page.getByPlaceholder("Tell Genie what you'd like to eat…"),
+  ).toHaveValue("a spicy vegetarian meal under 300");
 });

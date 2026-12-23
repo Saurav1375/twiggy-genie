@@ -73,8 +73,19 @@ export type Profile = z.infer<typeof profileSchema>;
 export function parseProfile(value: unknown): Profile {
   if (value && typeof value === "object" && !Array.isArray(value)) {
     const profile = value as Record<string, unknown>;
+    const city =
+      typeof profile.city === "string"
+        ? (Object.keys(cities).find(
+            (c) =>
+              c.toLowerCase() === profile.city!.toString().trim().toLowerCase(),
+          ) ??
+          (profile.city.toLowerCase().trim() === "bangalore"
+            ? "Bengaluru"
+            : profile.city))
+        : profile.city;
     return profileSchema.parse({
       ...profile,
+      city,
       allergens: normalizeAllergens(profile.allergens),
     });
   }
@@ -116,6 +127,7 @@ export async function passwordHash(password: string) {
 }
 export async function verifyPassword(password: string, hash: string) {
   const [salt, key] = hash.split(":");
+  if (!salt || !key || !/^[0-9a-f]{128}$/i.test(key)) return false;
   return timingSafeEqual(
     (await derivePassword(password, salt, 64)) as Buffer,
     Buffer.from(key, "hex"),
@@ -237,10 +249,19 @@ export const searchSchema = z.object({
   query: z.string().optional(),
   cuisine: z.string().optional(),
   city: z.string().optional(),
-  veg: z.boolean().optional(),
+  veg: z
+    .boolean()
+    .optional()
+    .describe("True for vegetarian dishes, false for egg/nonvegetarian dishes"),
   diet: profileSchema.shape.diet.optional(),
   max_price: z.number().positive().optional(),
-  min_rating: z.number().min(0).max(5).optional(),
+  min_rating: z
+    .number()
+    .min(0)
+    .max(5)
+    .optional()
+    .describe("Minimum restaurant rating"),
+  min_dish_rating: z.number().min(0).max(5).optional(),
   max_eta: z.number().positive().optional(),
   min_spice: z.number().min(0).max(5).optional(),
   max_spice: z.number().min(0).max(5).optional(),
@@ -270,7 +291,10 @@ export async function search(id: string, f: z.infer<typeof searchSchema>) {
             d.restaurant_id === r.id &&
             safe(d, p) &&
             (!f.diet || safe(d, { ...p, diet: f.diet })) &&
-            (!f.veg || d.veg_type === "veg") &&
+            (f.veg === undefined ||
+              (f.veg ? d.veg_type === "veg" : d.veg_type !== "veg")) &&
+            (f.min_dish_rating === undefined ||
+              d.rating >= f.min_dish_rating) &&
             (!q ||
               [r.name, r.cuisine, d.name].some((s) =>
                 s.toLowerCase().includes(q),

@@ -417,3 +417,99 @@ describe("separate user consent for high-value chat orders", () => {
     ).toBe(true);
   });
 });
+
+describe("ordering preference memory", () => {
+  it("recalls a previous order and waits for a separate review", async () => {
+    const t = await token({ budget: 1000 });
+    const c = await connectMcp(t, base);
+    await call("add_to_cart", { dish_id: "D0001", quantity: 1 }, c);
+    const p = await call("preview_order", {}, c);
+    expect(
+      (
+        await call(
+          "place_order",
+          { confirmation_id: p.data.confirmation_id },
+          c,
+        )
+      ).ok,
+    ).toBe(true);
+    const headers = {
+      Authorization: "Bearer " + t,
+      "Content-Type": "application/json",
+    };
+    const first = await fetch(base + "/api/chat", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        messages: [{ role: "user", content: "My usual please" }],
+      }),
+    });
+    const reply = await first.text();
+    expect(reply).toContain("Mysore Masala Dosa");
+    expect((await call("view_cart", {}, c)).data.items).toHaveLength(0);
+    const body = {
+      messages: [
+        { role: "user", content: "My usual please" },
+        {
+          role: "assistant",
+          content: "Would you like your previous order again?",
+        },
+        { role: "user", content: "yes" },
+      ],
+    };
+    const second = await fetch(base + "/api/chat", {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+    });
+    expect(await second.text()).toContain("preview_order");
+    expect((await call("view_cart", {}, c)).data.items[0].id).toBe("D0001");
+    expect((await call("list_orders", {}, c)).data.orders).toHaveLength(1);
+    await c.close();
+  });
+});
+
+describe("chat confirmation presentation", () => {
+  it("does not redeem an outstanding preview from an unrelated chat", async () => {
+    const t = await token(),
+      c = await connectMcp(t, base);
+    await call("add_to_cart", { dish_id: "D0001", quantity: 1 }, c);
+    const headers = {
+      Authorization: "Bearer " + t,
+      "Content-Type": "application/json",
+    };
+    const send = async (messages: Array<{ role: string; content: string }>) => {
+      const response = await fetch(base + "/api/chat", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ messages }),
+      });
+      const events = (await response.text())
+        .split("\n\n")
+        .filter(Boolean)
+        .map((chunk) => {
+          const [event, data] = chunk.split("\n");
+          return { event, data: JSON.parse(data.slice(6)) };
+        });
+      return events
+        .filter((e) => e.event === "event: text")
+        .map((e) => e.data.text)
+        .join("");
+    };
+    await send([{ role: "user", content: "Review my cart" }]);
+    expect(await send([{ role: "user", content: "yes" }])).toMatch(
+      /fresh cart preview/,
+    );
+    expect((await call("list_orders", {}, c)).data.orders).toHaveLength(0);
+    const first = await send([{ role: "user", content: "Review my cart" }]);
+    expect(
+      await send([
+        { role: "user", content: "Review my cart" },
+        { role: "assistant", content: first },
+        { role: "user", content: "yes" },
+      ]),
+    ).toMatch(/Order placed/);
+    expect((await call("list_orders", {}, c)).data.orders).toHaveLength(1);
+    await c.close();
+  });
+});

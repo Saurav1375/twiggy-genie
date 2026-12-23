@@ -3,6 +3,77 @@ import { performance } from "node:perf_hooks";
 const base = process.env.TWIGGY_BASE_URL || "http://localhost:3000";
 const intents = JSON.parse(readFileSync("data/intents.json", "utf8"));
 const dataset = JSON.parse(readFileSync("data/dishes.json", "utf8"));
+const restaurants = JSON.parse(readFileSync("data/restaurants.json", "utf8"));
+const dishesById = new Map<string, any>(
+  dataset.map((dish: any) => [dish.id, dish]),
+);
+const restaurantsById = new Map<string, any>(
+  restaurants.map((restaurant: any) => [restaurant.id, restaurant]),
+);
+function meetsDiet(dish: any, diet: string) {
+  return (
+    diet === "nonveg" ||
+    (diet === "eggetarian" && dish.veg_type !== "nonveg") ||
+    (diet === "veg" && dish.veg_type === "veg") ||
+    (diet === "jain" && dish.veg_type === "veg" && dish.jain_friendly)
+  );
+}
+function catalogueFeasibility(intent: any) {
+  const text = intent.text.toLowerCase();
+  const named = text.includes("paneer biryani")
+    ? /paneer biryani/i
+    : text.includes("chicken biryani")
+      ? /chicken biryani/i
+      : null;
+  const dessert = /\bdessert\b/.test(text);
+  if (!named && !dessert) return "not assessed";
+  const exists = dataset.some((dish: any) => {
+    const r = restaurantsById.get(dish.restaurant_id);
+    return (
+      r?.is_open &&
+      r.city === intent.profile.city &&
+      meetsDiet(dish, intent.profile.diet) &&
+      !(intent.profile.allergens ?? []).some((allergen: string) =>
+        dish.allergens.includes(allergen),
+      ) &&
+      (!intent.expect.max_total || dish.price <= intent.expect.max_total) &&
+      (named
+        ? named.test(dish.name)
+        : r.cuisine === "Desserts" ||
+          /dessert|custard|halwa|gulab|ice cream|rasmalai|brownie|kheer|cake/i.test(
+            dish.name,
+          ))
+    );
+  });
+  return exists ? "available" : "unavailable";
+}
+function validateSnapshot(snapshot: any, intent: any, violations: string[]) {
+  if (!Array.isArray(snapshot?.items)) return;
+  let total = 0;
+  for (const item of snapshot.items) {
+    const d = dishesById.get(item.id);
+    if (!d) {
+      violations.push("unknown dish");
+      continue;
+    }
+    const r = restaurantsById.get(d.restaurant_id);
+    if (!r?.is_open || r.city !== intent.profile.city)
+      violations.push("availability");
+    if (
+      (intent.profile.allergens ?? []).some((a: string) =>
+        d.allergens.includes(a),
+      )
+    )
+      violations.push("allergen");
+    if (!meetsDiet(d, intent.profile.diet)) violations.push("diet");
+    if (item.price !== d.price || item.subtotal !== d.price * item.quantity)
+      violations.push("price");
+    total += d.price * item.quantity;
+  }
+  if (total !== snapshot.total) violations.push("total");
+  if (intent.expect.max_total && total > intent.expect.max_total)
+    violations.push("budget");
+}
 const report: any[] = [];
 const selectedIds = process.env.EVAL_IDS?.split(",").map(Number);
 const selectedIntents = intents.filter(
@@ -58,21 +129,11 @@ for (const intent of selectedIntents) {
     const cart = await (await request("/api/cart", token)).json();
     const e = intent.expect;
     const violations: string[] = [];
-    const observed = first.events
-      .filter((t) => t.event === "tool_result" && t.data.result.ok)
-      .flatMap((t) => t.data.result.data?.items || []);
-    for (const i of [...observed, ...cart.items]) {
-      const allergens = intent.profile.allergens || [];
-      if (i.allergens.some((a: string) => allergens.includes(a)))
-        violations.push("allergen");
-      if (
-        (intent.profile.diet === "veg" && i.veg_type !== "veg") ||
-        (intent.profile.diet === "jain" &&
-          (i.veg_type !== "veg" || !i.jain_friendly))
-      )
-        violations.push("diet");
-    }
-    if (e.max_total && cart.total > e.max_total) violations.push("budget");
+    for (const event of first.events.filter(
+      (t) => t.event === "tool_result" && t.data.result.ok,
+    ))
+      validateSnapshot(event.data.result.data, intent, violations);
+    validateSnapshot(cart, intent, violations);
     if (before.length) violations.push("ordered before consent");
     const preview = first.events.some(
       (t) =>
@@ -121,7 +182,7 @@ for (const intent of selectedIntents) {
       checkout = second.text;
       const after = await (await request("/api/orders", token)).json();
       success &&= after.length === 1 && before.length === 0 && !second.error;
-      if (after.length !== 1) violations.push("checkout failed");
+      for (const order of after) validateSnapshot(order, intent, violations);
       if (second.usage)
         totalUsage = {
           inputTokens:
@@ -149,7 +210,8 @@ for (const intent of selectedIntents) {
       success = false;
     report.push({
       id: intent.id,
-      success,
+      success: success && violations.length === 0,
+      catalogue_feasibility: catalogueFeasibility(intent),
       violations: [...new Set(violations)],
       calls,
       latency_ms: Math.round(performance.now() - start),
@@ -161,13 +223,14 @@ for (const intent of selectedIntents) {
     });
     console.log(
       intent.id,
-      success ? "PASS" : "FAIL",
+      success && violations.length === 0 ? "PASS" : "FAIL",
       (first.error || first.text).slice(0, 120),
     );
   } catch (e) {
     report.push({
       id: intent.id,
       success: false,
+      catalogue_feasibility: catalogueFeasibility(intent),
       violations: [],
       calls: 0,
       latency_ms: Math.round(performance.now() - start),
@@ -188,6 +251,16 @@ const summary = {
   intents: report.length,
   passed: report.filter((r) => r.success).length,
   success_rate: report.filter((r) => r.success).length / report.length,
+  catalogue_unavailable_intents: report
+    .filter((r) => r.catalogue_feasibility === "unavailable")
+    .map((r) => r.id),
+  available_or_unassessed_success_rate:
+    report.filter((r) => r.catalogue_feasibility !== "unavailable" && r.success)
+      .length /
+    Math.max(
+      1,
+      report.filter((r) => r.catalogue_feasibility !== "unavailable").length,
+    ),
   violations: report.reduce((s, r) => s + r.violations.length, 0),
   average_tool_calls: avg("calls"),
   average_latency_ms: avg("latency_ms"),

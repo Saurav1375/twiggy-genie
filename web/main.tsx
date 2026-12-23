@@ -5,6 +5,8 @@ import {
   ShoppingBag,
   Send,
   Mic,
+  AudioLines,
+  Square,
   UserCircle,
   Utensils,
   Clock,
@@ -60,6 +62,22 @@ function App() {
   const [mode, setMode] = useState("");
   const [voiceLanguage, setVoiceLanguage] = useState("en-IN");
   const [listening, setListening] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
+  const audioPlayer = useRef<HTMLAudioElement | null>(null);
+  const audioUrl = useRef<string | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const recordingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (recordingTimer.current) clearTimeout(recordingTimer.current);
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      audioPlayer.current?.pause();
+      if (audioUrl.current) URL.revokeObjectURL(audioUrl.current);
+    },
+    [],
+  );
   const [copied, setCopied] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   const api = async (url: string, body?: any, method = "POST") => {
@@ -266,13 +284,47 @@ function App() {
       void refresh();
     }
   };
+  const playAiVoice = async (text: string) => {
+    try {
+      const response = await fetch("/api/voice/speak", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + token,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ text: text.slice(0, 1200) }),
+      });
+      if (!response.ok)
+        throw new Error(
+          (await response.json()).error || "AI voice unavailable",
+        );
+      audioPlayer.current?.pause();
+      if (audioUrl.current) URL.revokeObjectURL(audioUrl.current);
+      const url = URL.createObjectURL(await response.blob());
+      audioUrl.current = url;
+      const player = new Audio(url);
+      audioPlayer.current = player;
+      player.onended = () => {
+        URL.revokeObjectURL(url);
+        if (audioUrl.current === url) audioUrl.current = null;
+      };
+      await player.play();
+    } catch (error) {
+      setError(String(error));
+    }
+  };
   const speak = (text: string) => {
-    if ("speechSynthesis" in window) {
+    if ("speechSynthesis" in window && speechSynthesis.getVoices().length) {
+      audioPlayer.current?.pause();
       const msg = new SpeechSynthesisUtterance(text);
       msg.lang = /[\u0900-\u097f]/.test(text) ? "hi-IN" : voiceLanguage;
+      msg.onerror = (event) => {
+        if (event.error !== "canceled" && event.error !== "interrupted")
+          void playAiVoice(text);
+      };
       speechSynthesis.cancel();
       speechSynthesis.speak(msg);
-    }
+    } else void playAiVoice(text);
   };
   const mic = () => {
     const Recognition =
@@ -289,6 +341,80 @@ function App() {
     r.onresult = (e: any) => setInput(e.results[0][0].transcript);
     r.onerror = () => setError("Could not recognize speech. Try again.");
     r.start();
+  };
+  const recordAudio = async () => {
+    if (recorderRef.current?.state === "recording") {
+      recorderRef.current.stop();
+      return;
+    }
+    if (
+      !navigator.mediaDevices?.getUserMedia ||
+      typeof MediaRecorder === "undefined"
+    ) {
+      setError("Recorded audio is unavailable in this browser.");
+      return;
+    }
+    setError("");
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      streamRef.current = stream;
+      const format = [
+        "audio/webm;codecs=opus",
+        "audio/ogg;codecs=opus",
+        "audio/mp4",
+      ].find((type) => MediaRecorder.isTypeSupported(type));
+      const recorder = new MediaRecorder(
+        stream,
+        format ? { mimeType: format } : undefined,
+      );
+      recorderRef.current = recorder;
+      const chunks: Blob[] = [];
+      recorder.ondataavailable = (event) => {
+        if (event.data.size) chunks.push(event.data);
+      };
+      recorder.onstop = async () => {
+        if (recordingTimer.current) clearTimeout(recordingTimer.current);
+        stream.getTracks().forEach((track) => track.stop());
+        streamRef.current = null;
+        recorderRef.current = null;
+        setRecording(false);
+        setTranscribing(true);
+        try {
+          const audio = new Blob(chunks, {
+            type: recorder.mimeType || chunks[0]?.type || "audio/webm",
+          });
+          const response = await fetch("/api/voice/transcribe", {
+            method: "POST",
+            headers: {
+              Authorization: "Bearer " + token,
+              "Content-Type": audio.type,
+            },
+            body: audio,
+          });
+          const data = await response.json();
+          if (!response.ok)
+            throw new Error(data.error || "Could not transcribe recording");
+          setInput(data.text);
+        } catch (error) {
+          setError(String(error));
+        } finally {
+          setTranscribing(false);
+        }
+      };
+      recorder.onerror = () => {
+        stream.getTracks().forEach((track) => track.stop());
+        setRecording(false);
+        setError("Audio recording failed.");
+      };
+      recorder.start();
+      setRecording(true);
+      recordingTimer.current = setTimeout(() => {
+        if (recorder.state === "recording") recorder.stop();
+      }, 15000);
+    } catch (error) {
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      setError("Allow microphone access to record a request.");
+    }
   };
   const profileFields = (
     <>
@@ -783,10 +909,26 @@ function App() {
                 className="icon"
                 title={listening ? "Listening…" : "Voice input"}
                 aria-label="Voice input"
-                disabled={listening || busy}
+                disabled={listening || busy || recording || transcribing}
                 onClick={mic}
               >
                 <Mic size={21} />
+              </button>
+              <button
+                type="button"
+                className="icon recordingButton"
+                title={
+                  recording
+                    ? "Stop recording"
+                    : transcribing
+                      ? "Transcribing audio"
+                      : "Record audio"
+                }
+                aria-label={recording ? "Stop recording" : "Record audio"}
+                disabled={busy || transcribing || listening}
+                onClick={() => void recordAudio()}
+              >
+                {recording ? <Square size={19} /> : <AudioLines size={21} />}
               </button>
               <select
                 className="voiceLanguage"
@@ -811,7 +953,13 @@ function App() {
                 <Send size={19} />
               </button>
             </form>
-            <small>Genie always asks before placing your order.</small>
+            <small aria-live="polite">
+              {recording
+                ? "Recording (up to 15 seconds)…"
+                : transcribing
+                  ? "Transcribing recording…"
+                  : "Genie always asks before placing your order."}
+            </small>
           </div>
         </section>
         <aside>

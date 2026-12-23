@@ -73,7 +73,7 @@ sequenceDiagram
 
 Confirmation IDs expire after five minutes and bind user, revision and total. Any cart or profile update increments the revision. Checkout locks the user row and confirmation within a transaction before validation. Two concurrent calls for the same confirmation result in one order maximum. The high-value stage uses a separate ID and does not create an order on the initial place call.
 
-External MCP clients are instructed to obtain user consent; the server verifies the capability and its state but cannot inspect another assistant's chat transcript. Genie removes the place tool from the model's tool set and calls it directly only on a distinct affirmative user message after a successful preview. Conversation approval state is kept in memory, so restarting the service requires a fresh preview.
+External MCP clients are instructed to obtain user consent; the server verifies the capability and its state but cannot inspect another assistant's chat transcript. Genie removes the place tool from the model's tool set and calls it directly only on a distinct affirmative user message after a successful preview. Conversation approval state is kept in memory and bound to the hash of the last assistant reply containing the preview or budget quote. A bare affirmative from a fresh chat cannot redeem another conversation’s pending approval. Restarting the service requires a fresh preview.
 
 ## Streaming and agent decisions
 
@@ -81,7 +81,7 @@ Genie passes the available MCP tool schemas to Gemini and streams model text and
 
 The web client receives order and cart updates over SSE every three seconds and displays a live status timeline within the chat as well as the Orders panel. Order status is derived from the elapsed time since a persisted placement timestamp, so process restarts do not pause delivery progress. No real money is charged.
 
-Voice input and speech playback use browser capabilities with English and Hindi language options; support depends on browser and microphone permissions. Browser automation verifies the control wiring using simulated speech events. Gemini can respond in the language used by the customer. Order history provides basic preference memory. Group ordering uses expiring invites, server-side validation and the normal checkout flow.
+Voice input and speech playback use browser capabilities with English and Hindi language options. A recorded-audio fallback sends a short WebM/WAV/OGG recording to Gemini for transcription and fills the composer for review; a Gemini TTS fallback returns WAV audio when browser voices are unavailable. Audio is processed transiently. Browser automation verifies the control wiring using simulated speech events, and the real-provider voice smoke test verifies synthesis, transcription and a constraint-safe cart preview. Gemini can respond in the language used by the customer. Order history provides basic preference memory. Group ordering uses expiring invites, server-side validation and the normal checkout flow.
 
 ## Files
 

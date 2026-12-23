@@ -72,7 +72,7 @@ Successful results contain `structuredContent: {ok: true, data: ...}`. Domain er
 
 | Name | Arguments |
 | --- | --- |
-| search_restaurants | Optional query, cuisine, city, veg, diet, max_price, min_rating, max_eta, min_spice, max_spice, exclude_allergens, limit |
+| search_restaurants | Optional query, cuisine, city, veg, diet, max_price, min_rating, min_dish_rating, max_eta, min_spice, max_spice, exclude_allergens, limit |
 | get_menu | restaurant_id |
 | add_to_cart | dish_id, quantity (default 1), optional approved_budget, budget_approval_id and max_order_total |
 | view_cart | Empty object |
@@ -100,6 +100,7 @@ Authenticated endpoints:
 - `GET /api/orders`, `POST /api/orders/preview`, `POST /api/orders`, `GET /api/orders/:id`, `POST /api/orders/:id/cancel`, `GET /api/orders/stream`
 - `POST /api/tools/:name` with the same arguments as MCP
 - `POST /api/chat` with `{messages: [{role, content}]}`, returning SSE
+- `POST /api/voice/transcribe` accepts a supported raw audio recording up to 2 MB, and `POST /api/voice/speak` returns generated WAV speech for a short text.
 - `POST /api/groups`, `GET /api/groups/:code`, `POST /api/groups/:code/add`
 
 Order states advance every 15 seconds for the demonstration. Cancellation is available before dispatch. ETA is dish prep time plus Haversine distance at a documented estimated travel speed of 25 km/h. City-centre coordinates are used when precise address coordinates are absent. Availability uses the supplied frozen `is_open` data so tests are reproducible. Cart totals sum dish prices; the dataset supplies no delivery fees.
@@ -136,7 +137,7 @@ The [full report](eval-results.json) records the 40-intent Gemini run against th
 
 Gemini cost is the paid-tier equivalent using $0.30 per million input tokens and $2.50 per million output tokens ([Google's pricing](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.5-flash-lite)). The free tier has no token charge within its quota. The script measures wall-clock response and checkout time and does not include the configured interval between intents.
 
-Eighteen integration and commerce tests passed locally, including catalogue-wide diet/ETA checks, all seven allergen categories, budget approval expiry and replay, group-cart caps, and distinct high-value chat consent. The remote MCP contract tests passed on Render. The Chromium browser checkout passed in both offline and live Gemini modes. Additional browser tests verify cross-account group ordering, in-chat delivery progression, and voice-control wiring with simulated browser speech APIs. GitHub Actions verifies the TypeScript build and integration tests. The live Gemini baseline independently verified checkout through the actual remote tool transport.
+Twenty-one integration and commerce tests passed locally, including catalogue-wide diet/ETA checks, all seven allergen categories, budget approval expiry and replay, group-cart caps, and distinct high-value chat consent. The remote MCP contract tests passed on Render. The Chromium browser checkout passed in both offline and live Gemini modes. Additional browser tests verify cross-account group ordering, in-chat delivery progression, native voice controls, and recorded-audio input with simulated browser microphone events. The separate real-provider voice smoke test synthesizes a WAV, transcribes it, sends the transcript through Genie and verifies a safe cart preview. GitHub Actions verifies the TypeScript build and integration tests. The live Gemini baseline independently verified checkout through the actual remote tool transport.
 
 To reproduce the live run:
 
@@ -147,6 +148,20 @@ TWIGGY_BASE_URL=https://twiggy-genie-9q56.onrender.com \
 ```
 
 Use `EVAL_IDS` with comma-separated intent IDs and `EVAL_OUTPUT_FILE` to run a targeted regression without overwriting the baseline.
+
+### Full audit rerun
+
+The [audit run](eval-audit-results.json) on deployed commit `15059dc` passed **35/40 strict tasks**, or **35/35 among tasks whose catalogue request was available or did not require an availability check**. The five unmatched requests (5, 15, 20, 29, 34) remain recorded as strict failures. The verifier independently compares returned items with the original dataset and checks city, availability, diet, allergies, prices, quantities, totals and consent.
+
+| Audit metric | Live result |
+| --- | ---: |
+| Observed constraint violations | 0 |
+| Average tool calls | 4.475 |
+| Mean / P95 latency | 10.42 s / 22.48 s |
+| Input / output tokens reported | 305,972 / 5,212 |
+| Paid-tier equivalent estimate | $0.10482 |
+
+This run includes real Gemini calls and explicitly labelled basic-ordering fallback on provider interruptions. The cost estimate uses reported tokens; calls that failed before returning usage data may incur additional token usage.
 
 ### Targeted post-fix regression
 
@@ -162,6 +177,16 @@ A [six-intent regression run](eval-regression-results.json) against deployed com
 - Intents 5, 15 and 29 request biryani in cities with no open Biryani restaurants. Intent 34 requests a nut-free dessert under ₹150 in a city without an eligible match. The agent communicates unavailability; strict task-success checks count these as failures.
 - Intent 6 names Spice House 7, while dataset R007 is Dosa Junction 7. The revised prompt requires an explicit substitution offer when a named restaurant is missing. The MCP integration test verifies raw restaurant descriptions are omitted from results.
 
+## Voice and other bonus features
+
+Use the microphone for browser speech recognition or the adjacent audio-recording button for recorded-audio transcription (up to 15 seconds). Select EN or HI for English or Hindi input. Review the transcript in the composer before sending. Read-aloud uses browser synthesis when voices are available and Gemini-generated speech as a fallback. The service processes audio transiently and does not persist recordings.
+
+```bash
+TWIGGY_BASE_URL=https://twiggy-genie-9q56.onrender.com npm run test:voice
+```
+
+This real-provider smoke test requires configured Gemini credentials on the target. It generates speech, transcribes audio and validates natural-language ordering and consent. The group cart, live chat tracking, previous-order recall, time-of-day meal suggestions and Hinglish requests are available in the live app.
+
 ## Deployment
 
 The repository includes [render.yaml](render.yaml), configured for a free Render service in Singapore.
@@ -176,4 +201,4 @@ The deployed service uses free compute and can sleep after inactivity. Its first
 
 ## Architecture
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the data model, transactional safety, chat flow and decisions.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the data model, transactional safety, chat flow and decisions. See [AUDIT.md](AUDIT.md) for the strict rubric assessment and test evidence.

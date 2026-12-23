@@ -192,3 +192,15 @@ describe("budget and allergen adversarial checks", () => {
     ).rejects.toMatchObject({ code: "INVALID_BUDGET_APPROVAL" });
   });
 });
+
+describe("local meal suggestions", () => {
+  it("uses Indian time for meal periods", async () => {
+    const { localMealTime } = await import("../src/meal-time.js");
+    expect(localMealTime(new Date("2026-12-23T03:30:00Z"))).toBe("breakfast");
+    expect(localMealTime(new Date("2026-12-23T07:30:00Z"))).toBe("lunch");
+    expect(localMealTime(new Date("2026-12-23T11:30:00Z"))).toBe(
+      "evening snack",
+    );
+    expect(localMealTime(new Date("2026-12-23T15:00:00Z"))).toBe("dinner");
+  });
+});

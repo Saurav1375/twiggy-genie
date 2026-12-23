@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { streamText, tool, stepCountIs, type ModelMessage } from "ai";
 import { google } from "@ai-sdk/google";
 import { dishes } from "./db.js";
@@ -6,7 +7,12 @@ import { safe, eta, type Profile } from "./commerce.js";
 import { connectMcp, definitions, type ToolName } from "./mcp.js";
 type Event = (event: string, data: any) => void;
 type Message = { role: "user" | "assistant"; content: string };
-type Pending = { id: string; total: number; extra?: boolean };
+type Pending = {
+  id: string;
+  total: number;
+  extra?: boolean;
+  replyHash?: string;
+};
 type Constraints = {
   maxTotal?: number;
   maxEta?: number;
@@ -27,6 +33,7 @@ const budgetPending = new Map<
     args: Record<string, any>;
     total: number;
     approvalId: string;
+    replyHash?: string;
   }
 >();
 export const activeChats = new Set<string>();
@@ -48,9 +55,27 @@ export async function chat(
 ) {
   const client = await connectMcp(token, base);
   const last = messages.at(-1)!.content.trim();
+  const hinglish = messages
+    .filter((m) => m.role === "user")
+    .some((m) =>
+      /\b(mujhe|chahiye|ke andar|nahi|haan|teekh[ai]?|kuch|khana|bina)\b|[\u0900-\u097f]/i.test(
+        m.content,
+      ),
+    );
   let calls = 0;
+  let responseText = "";
+  const replyHash = (reply: string) =>
+    createHash("sha256").update(reply.trim()).digest("hex");
+  const previousAssistant = messages.at(-2);
+  const isPresented = (hash?: string) =>
+    Boolean(
+      hash &&
+      previousAssistant?.role === "assistant" &&
+      replyHash(previousAssistant.content) === hash,
+    );
   let mode = process.env.GOOGLE_GENERATIVE_AI_API_KEY ? "gemini" : "offline";
   let modelTouchedCart = false;
+  let cartEdited = false;
   let modelProfile: Profile | undefined;
   const constraints = requestConstraints.get(userId) ?? { allergens: [] };
   const explicitMax = last.match(
@@ -265,13 +290,17 @@ export async function chat(
       });
     if (name === "add_to_cart" || name === "update_cart") {
       if (value.ok) {
+        cartEdited = true;
         pending.delete(userId);
         budgetPending.delete(userId);
       }
     }
     return value;
   };
-  const say = (text: string) => emit("text", { text });
+  const say = (text: string) => {
+    responseText += text;
+    emit("text", { text });
+  };
   const sayCartError = (result: any) => {
     const approval = budgetPending.get(userId);
     if (
@@ -285,16 +314,28 @@ export async function chat(
   };
   const showPreview = async () => {
     const p = await call("preview_order");
-    if (p.ok)
+    if (p.ok) {
+      const items = p.data.items
+        .map((i: any) => i.quantity + " × " + i.name)
+        .join(", ");
+      const extra = p.data.requires_extra_confirmation;
       say(
-        `Your cart has ${p.data.items.map((i: any) => i.quantity + " × " + i.name).join(", ")}. Total ₹${p.data.total}, ETA ${p.data.eta_minutes} minutes. ${p.data.requires_extra_confirmation ? "This is above ₹2,000. " : ""}Shall I place the order? Reply yes to confirm.`,
+        hinglish
+          ? `Aapke cart mein ${items} hai. Total ₹${p.data.total}, delivery ETA ${p.data.eta_minutes} minutes. ${extra ? "₹2,000 se zyada hai, dobara confirmation lagega. " : ""}Order place kar doon? Confirm karne ke liye haan ya yes boliye.`
+          : `Your cart has ${items}. Total ₹${p.data.total}, ETA ${p.data.eta_minutes} minutes. ${extra ? "This is above ₹2,000. " : ""}Shall I place the order? Reply yes to confirm.`,
       );
-    else say(p.error.message);
+    } else say(p.error.message);
   };
   try {
     const confirmation = pending.get(userId);
     if (affirmative.test(last) && confirmation) {
       pending.delete(userId);
+      if (!isPresented(confirmation.replyHash)) {
+        say(
+          "Please request a fresh cart preview before confirming this order.",
+        );
+        return;
+      }
       const result = await call("place_order", {
         confirmation_id: confirmation.id,
       });
@@ -320,6 +361,12 @@ export async function chat(
     if (affirmative.test(last) && budgetPending.has(userId)) {
       const b = budgetPending.get(userId)!;
       budgetPending.delete(userId);
+      if (!isPresented(b.replyHash)) {
+        say(
+          "Please request a fresh budget quote before approving a higher amount.",
+        );
+        return;
+      }
       const result = await call(b.name, {
         ...b.args,
         approved_budget: b.total,
@@ -566,7 +613,11 @@ export async function chat(
             budgetPending.delete(userId);
         }
         if (providerError) throw providerError;
-        if (!modelReply.trim()) {
+        if (cartEdited && !pending.has(userId)) {
+          const current = await call("view_cart");
+          if (current.ok && current.data.items.length) await showPreview();
+        }
+        if (!responseText.trim()) {
           if (pending.has(userId)) await showPreview();
           else throw new Error("Empty model response");
         }
@@ -579,16 +630,36 @@ export async function chat(
           "unknown";
         console.warn("Gemini response interrupted:", status);
         budgetPending.delete(userId);
-        if (modelTouchedCart) {
-          pending.delete(userId);
+        if (pending.has(userId)) {
           say(
-            "The AI response was interrupted. Your current cart is saved; ask Genie to review the cart before confirming.",
+            hinglish
+              ? "\nAI reply ruk gaya, lekin verified cart preview ye hai. "
+              : "\nThe AI reply was interrupted. Here is your verified cart preview. ",
           );
+          await showPreview();
+          return;
+        }
+        if (modelTouchedCart) {
+          const current = await call("view_cart");
+          if (current.ok && current.data.items.length) {
+            say(
+              hinglish
+                ? "AI reply ruk gaya. Confirm karne se pehle apna current cart dekh lijiye. "
+                : "The AI response was interrupted. Please review the actual current cart before confirming. ",
+            );
+            await showPreview();
+          } else {
+            say(
+              "The AI response was interrupted. Your latest tool results are shown above.",
+            );
+          }
           return;
         }
         mode = "offline-fallback";
         say(
-          "The AI service is temporarily unavailable. I'll use basic ordering to help you instead. ",
+          hinglish
+            ? "AI service abhi unavailable hai. Main basic ordering se madad karunga. "
+            : "The AI service is temporarily unavailable. I'll use basic ordering to help you instead. ",
         );
       }
     }
@@ -753,6 +824,15 @@ export async function chat(
       );
     else say(added.error.message);
   } finally {
+    if (responseText.trim()) {
+      const confirmation = pending.get(userId);
+      if (confirmation) confirmation.replyHash = replyHash(responseText);
+      const budget = budgetPending.get(userId);
+      if (budget) budget.replyHash = replyHash(responseText);
+    } else {
+      pending.delete(userId);
+      budgetPending.delete(userId);
+    }
     emit("done", {
       tool_calls: calls,
       mode,
