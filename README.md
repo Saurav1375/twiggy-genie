@@ -137,17 +137,35 @@ The [full report](eval-results.json) records the 40-intent Gemini run against th
 
 Gemini cost is the paid-tier equivalent using $0.30 per million input tokens and $2.50 per million output tokens ([Google's pricing](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.5-flash-lite)). The free tier has no token charge within its quota. The script measures wall-clock response and checkout time and does not include the configured interval between intents.
 
-Twenty-one integration and commerce tests passed locally, including catalogue-wide diet/ETA checks, all seven allergen categories, budget approval expiry and replay, group-cart caps, and distinct high-value chat consent. The remote MCP contract tests passed on Render. The Chromium browser checkout passed in both offline and live Gemini modes. Additional browser tests verify cross-account group ordering, in-chat delivery progression, native voice controls, and recorded-audio input with simulated browser microphone events. The separate real-provider voice smoke test synthesizes a WAV, transcribes it, sends the transcript through Genie and verifies a safe cart preview. GitHub Actions verifies the TypeScript build and integration tests. The live Gemini baseline independently verified checkout through the actual remote tool transport.
+Thirty-seven integration and commerce tests passed locally, including catalogue-wide diet/ETA checks, all seven allergen categories, budget approval expiry and replay, group-cart caps, and distinct high-value chat consent. All 29 remote MCP/integration tests passed on Render, including 15 independent ordering scenarios across six cities and four diets. All four Chromium browser scenarios passed on the live service, including checkout and in-chat tracking. Additional browser tests verify cross-account group ordering, in-chat delivery progression, native voice controls, and recorded-audio input with simulated browser microphone events. The real-provider voice smoke test passed on Render: synthesized WAV, matching transcription, a safe ₹184 cart preview, and zero orders before consent. A separate live Hinglish request produced a safe ₹114 cart and placed an order after “haan”. GitHub Actions verifies the TypeScript build and integration tests. The live Gemini baseline independently verified checkout through the actual remote tool transport.
 
 To reproduce the live run:
 
 ```bash
 TWIGGY_BASE_URL=https://twiggy-genie-9q56.onrender.com \
   EVAL_INPUT_USD_PER_MILLION=0.30 EVAL_OUTPUT_USD_PER_MILLION=2.50 \
-  EVAL_PAUSE_MS=3000 npm run eval
+  EVAL_PAUSE_MS=3000 EVAL_OUTPUT_FILE=eval-final-results.json npm run eval
 ```
 
 Use `EVAL_IDS` with comma-separated intent IDs and `EVAL_OUTPUT_FILE` to run a targeted regression without overwriting the baseline.
+
+### Final deployment evaluation
+
+The [final report](eval-final-results.json) was measured against deployed commit `b1b3961`.
+
+| Metric | Final live result |
+| --- | ---: |
+| Strict task success | 35/40 (87.5%) |
+| Available or unassessed task success | 35/35 (100%) |
+| Observed constraint violations | 0 |
+| Reported execution errors | 0 |
+| Average tool calls | 4.325 |
+| Mean / P95 latency | 9.78 s / 24.23 s |
+| Input / output tokens reported | 288,032 / 4,635 |
+| Paid-tier equivalent estimate | $0.0980 |
+| Provider fallback intents | 3 |
+
+The five strict failures are the same independently identified catalogue-unavailable requests. The app did not fabricate an available dish or violate any dietary, spending or checkout guardrail.
 
 ### Full audit rerun
 

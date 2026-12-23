@@ -513,3 +513,48 @@ describe("chat confirmation presentation", () => {
     await c.close();
   });
 });
+
+describe("concurrent group ordering", () => {
+  it("preserves both invited guests' additions and invalidates a stale host preview", async () => {
+    const hostToken = await token({ budget: 1500 }),
+      guestA = await token(),
+      guestB = await token();
+    const host = await connectMcp(hostToken, base);
+    await call("add_to_cart", { dish_id: "D0001", quantity: 1 }, host);
+    const before = await call("preview_order", {}, host);
+    const link = await (
+      await fetch(base + "/api/groups", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + hostToken,
+          "Content-Type": "application/json",
+        },
+        body: "{}",
+      })
+    ).json();
+    const add = (t: string) =>
+      fetch(base + "/api/groups/" + link.code + "/add", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + t,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ dish_id: "D0001", quantity: 1 }),
+      });
+    const results = await Promise.all([add(guestA), add(guestB)]);
+    expect(results.every((r) => r.ok)).toBe(true);
+    const cart = await call("view_cart", {}, host);
+    expect(cart.data.items[0].quantity).toBe(3);
+    expect(cart.data.total).toBe(1029);
+    expect(
+      (
+        await call(
+          "place_order",
+          { confirmation_id: before.data.confirmation_id },
+          host,
+        )
+      ).error.code,
+    ).toBe("INVALID_CONFIRMATION");
+    await host.close();
+  });
+});

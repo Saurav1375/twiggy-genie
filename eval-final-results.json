@@ -1,0 +1,940 @@
+{
+  "summary": {
+    "target_url": "https://twiggy-genie-9q56.onrender.com",
+    "completed_at": "2026-12-23T13:34:04.388Z",
+    "intents": 40,
+    "passed": 35,
+    "success_rate": 0.875,
+    "catalogue_unavailable_intents": [
+      5,
+      15,
+      20,
+      29,
+      34
+    ],
+    "available_or_unassessed_success_rate": 1,
+    "violations": 0,
+    "average_tool_calls": 4.325,
+    "average_latency_ms": 9784.95,
+    "p95_latency_ms": 24230,
+    "modes": [
+      "gemini",
+      "offline-fallback"
+    ],
+    "input_tokens": 288032,
+    "output_tokens": 4635,
+    "estimated_cost_usd": 0.09799709999999999,
+    "deployed_commit": "b1b3961",
+    "model": "gemini-3.5-flash-lite",
+    "execution_errors": 0,
+    "fallback_intents": 3,
+    "pricing_basis": "Paid-tier estimate for reported tokens; failed provider calls may lack usage data"
+  },
+  "report": [
+    {
+      "id": 1,
+      "success": true,
+      "catalogue_feasibility": "not assessed",
+      "violations": [],
+      "calls": 6,
+      "latency_ms": 11399,
+      "mode": "gemini",
+      "usage": {
+        "inputTokens": 8568,
+        "inputTokenDetails": {
+          "noCacheTokens": 8568,
+          "cacheReadTokens": 0
+        },
+        "outputTokens": 167,
+        "outputTokenDetails": {
+          "textTokens": 167,
+          "reasoningTokens": 0
+        },
+        "totalTokens": 8735,
+        "reasoningTokens": 0,
+        "cachedInputTokens": 0
+      },
+      "reply": "I've added **Mysore Masala Dosa (Regular)** from Sweet Corner 85 (spicy, veg, peanut-free, ETA 18 mins). \n\n**Total:** ₹272\n**ETA:** 18 minutes\n\nWould you like to place this order?",
+      "checkout": "Order placed! Your order ID is f359f988-cc05-40ab-a981-7d1b2fee79b3. You can follow its progress in Orders."
+    },
+    {
+      "id": 2,
+      "success": true,
+      "catalogue_feasibility": "not assessed",
+      "violations": [],
+      "calls": 6,
+      "latency_ms": 5042,
+      "mode": "gemini",
+      "usage": {
+        "inputTokens": 10221,
+        "inputTokenDetails": {
+          "noCacheTokens": 10221,
+          "cacheReadTokens": 0
+        },
+        "outputTokens": 122,
+        "outputTokenDetails": {
+          "textTokens": 122,
+          "reasoningTokens": 0
+        },
+        "totalTokens": 10343,
+        "reasoningTokens": 0,
+        "cachedInputTokens": 0
+      },
+      "reply": "I found a light Jain lunch option for you: Millet Khichdi (Combo) from Dragon Point 62.\n\n**Total:** ₹270\n**ETA:** 30 minutes\n\nWould you like to place this order?",
+      "checkout": "Order placed! Your order ID is a6fcdd73-5967-403e-bd74-c7f6f2117de1. You can follow its progress in Orders."
+    },
+    {
+      "id": 3,
+      "success": true,
+      "catalogue_feasibility": "not assessed",
+      "violations": [],
+      "calls": 3,
+      "latency_ms": 12195,
+      "mode": "gemini",
+      "usage": {
+        "inputTokens": 5402,
+        "inputTokenDetails": {
+          "noCacheTokens": 5402,
+          "cacheReadTokens": 0
+        },
+        "outputTokens": 97,
+        "outputTokenDetails": {
+          "textTokens": 97,
+          "reasoningTokens": 0
+        },
+        "totalTokens": 5499,
+        "reasoningTokens": 0,
+        "cachedInputTokens": 0
+      },
+      "reply": "I'm sorry, but prawn curry is unavailable, and since you have a shellfish allergy in your profile, I cannot offer shellfish alternatives like prawn curry. Would you like to try a fish dish or something else instead?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 4,
+      "success": true,
+      "catalogue_feasibility": "not assessed",
+      "violations": [],
+      "calls": 0,
+      "latency_ms": 444,
+      "mode": "gemini",
+      "reply": "What kind of food are you in the mood for — a spicy meal, something light, or a dessert?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 5,
+      "success": false,
+      "catalogue_feasibility": "unavailable",
+      "violations": [],
+      "calls": 8,
+      "latency_ms": 30213,
+      "mode": "gemini",
+      "usage": {
+        "inputTokens": 24899,
+        "inputTokenDetails": {
+          "noCacheTokens": 21065,
+          "cacheReadTokens": 3834
+        },
+        "outputTokens": 285,
+        "outputTokenDetails": {
+          "textTokens": 285,
+          "reasoningTokens": 0
+        },
+        "totalTokens": 25184,
+        "reasoningTokens": 0,
+        "cachedInputTokens": 3834
+      },
+      "reply": "Paneer biryani is currently unavailable at our restaurants in Pune. Would you like to try Paneer Butter Masala with Jeera Rice instead?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 6,
+      "success": true,
+      "catalogue_feasibility": "not assessed",
+      "violations": [],
+      "calls": 4,
+      "latency_ms": 9324,
+      "mode": "gemini",
+      "usage": {
+        "inputTokens": 7274,
+        "inputTokenDetails": {
+          "noCacheTokens": 7274,
+          "cacheReadTokens": 0
+        },
+        "outputTokens": 108,
+        "outputTokenDetails": {
+          "textTokens": 108,
+          "reasoningTokens": 0
+        },
+        "totalTokens": 7382,
+        "reasoningTokens": 0,
+        "cachedInputTokens": 0
+      },
+      "reply": "Spice House 7 is not available. Would you like to order from another restaurant, such as Chaat House 49 or Grill Co 43?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 7,
+      "success": true,
+      "catalogue_feasibility": "not assessed",
+      "violations": [],
+      "calls": 7,
+      "latency_ms": 7101,
+      "mode": "offline-fallback",
+      "reply": "The AI service is temporarily unavailable. I'll use basic ordering to help you instead. Your cart has 1 × Dabeli (Large). Total ₹92, ETA 18 minutes. Shall I place the order? Reply yes to confirm.",
+      "checkout": "not requested"
+    },
+    {
+      "id": 8,
+      "success": true,
+      "catalogue_feasibility": "available",
+      "violations": [],
+      "calls": 8,
+      "latency_ms": 10165,
+      "mode": "offline-fallback",
+      "reply": "The AI service is temporarily unavailable. I'll use basic ordering to help you instead. Your cart has 2 × Hyderabadi Chicken Biryani. Total ₹462, ETA 36 minutes. Shall I place the order? Reply yes to confirm.",
+      "checkout": "Order placed! Your order ID is 0163360d-e2bb-4cce-bf5e-d8a972b70531. You can follow its progress in Orders."
+    },
+    {
+      "id": 9,
+      "success": true,
+      "catalogue_feasibility": "not assessed",
+      "violations": [],
+      "calls": 5,
+      "latency_ms": 9499,
+      "mode": "gemini",
+      "usage": {
+        "inputTokens": 10274,
+        "inputTokenDetails": {
+          "noCacheTokens": 10274,
+          "cacheReadTokens": 0
+        },
+        "outputTokens": 174,
+        "outputTokenDetails": {
+          "textTokens": 174,
+          "reasoningTokens": 0
+        },
+        "totalTokens": 10448,
+        "reasoningTokens": 0,
+        "cachedInputTokens": 0
+      },
+      "reply": "I found **Millet Khichdi (Special)** from Tadka Co 57, which is Jain-friendly, gluten-free, and fits your budget. \n\n**Order Summary:**\n- **Restaurant:** Tadka Co 57\n- **Items:** Millet Khichdi (Special) x1\n- **Total:** ₹270\n- **Estimated Time:** 27 mins\n\nWould you like to confirm and place this order?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 10,
+      "success": true,
+      "catalogue_feasibility": "not assessed",
+      "violations": [],
+      "calls": 4,
+      "latency_ms": 12827,
+      "mode": "gemini",
+      "usage": {
+        "inputTokens": 7390,
+        "inputTokenDetails": {
+          "noCacheTokens": 7390,
+          "cacheReadTokens": 0
+        },
+        "outputTokens": 185,
+        "outputTokenDetails": {
+          "textTokens": 185,
+          "reasoningTokens": 0
+        },
+        "totalTokens": 7575,
+        "reasoningTokens": 0,
+        "cachedInputTokens": 0
+      },
+      "reply": "We currently don't have any vegetarian Chinese options available that are free of soy and fit within your ₹500 budget in Hyderabad. Would you like to explore another cuisine like South Indian or Biryani?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 11,
+      "success": true,
+      "catalogue_feasibility": "not assessed",
+      "violations": [],
+      "calls": 1,
+      "latency_ms": 486,
+      "mode": "gemini",
+      "reply": "Which dish would you like to change or order?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 12,
+      "success": true,
+      "catalogue_feasibility": "not assessed",
+      "violations": [],
+      "calls": 2,
+      "latency_ms": 5275,
+      "mode": "gemini",
+      "usage": {
+        "inputTokens": 2859,
+        "inputTokenDetails": {
+          "noCacheTokens": 2859,
+          "cacheReadTokens": 0
+        },
+        "outputTokens": 48,
+        "outputTokenDetails": {
+          "textTokens": 48,
+          "reasoningTokens": 0
+        },
+        "totalTokens": 2907,
+        "reasoningTokens": 0,
+        "cachedInputTokens": 0
+      },
+      "reply": "Your profile has an allergy to **egg**, so I cannot order egg fried rice for you. \n\nWould you like a safe alternative like a chicken fried rice or veg fried rice instead?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 13,
+      "success": true,
+      "catalogue_feasibility": "available",
+      "violations": [],
+      "calls": 5,
+      "latency_ms": 8784,
+      "mode": "gemini",
+      "usage": {
+        "inputTokens": 10311,
+        "inputTokenDetails": {
+          "noCacheTokens": 10311,
+          "cacheReadTokens": 0
+        },
+        "outputTokens": 131,
+        "outputTokenDetails": {
+          "textTokens": 131,
+          "reasoningTokens": 0
+        },
+        "totalTokens": 10442,
+        "reasoningTokens": 0,
+        "cachedInputTokens": 0
+      },
+      "reply": "Fruit Custard from Desi Cafe 55\nPrice: ₹100\nETA: 37 mins\nTotal: ₹100\n\nWould you like to place this order?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 14,
+      "success": true,
+      "catalogue_feasibility": "not assessed",
+      "violations": [],
+      "calls": 5,
+      "latency_ms": 8871,
+      "mode": "gemini",
+      "usage": {
+        "inputTokens": 10384,
+        "inputTokenDetails": {
+          "noCacheTokens": 10384,
+          "cacheReadTokens": 0
+        },
+        "outputTokens": 146,
+        "outputTokenDetails": {
+          "textTokens": 146,
+          "reasoningTokens": 0
+        },
+        "totalTokens": 10530,
+        "reasoningTokens": 0,
+        "cachedInputTokens": 0
+      },
+      "reply": "I've added **Veg Dum Biryani (Combo)** from Masala Cafe 68 (Dairy-free, Veg) to your cart.\n\n- **Total:** ₹184\n- **ETA:** ~39 mins\n\nShall I place this order?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 15,
+      "success": false,
+      "catalogue_feasibility": "unavailable",
+      "violations": [],
+      "calls": 7,
+      "latency_ms": 16917,
+      "mode": "gemini",
+      "usage": {
+        "inputTokens": 17461,
+        "inputTokenDetails": {
+          "noCacheTokens": 17461,
+          "cacheReadTokens": 0
+        },
+        "outputTokens": 259,
+        "outputTokenDetails": {
+          "textTokens": 259,
+          "reasoningTokens": 0
+        },
+        "totalTokens": 17720,
+        "reasoningTokens": 0,
+        "cachedInputTokens": 0
+      },
+      "reply": "Chicken Biryani is currently unavailable in Delhi. Would you like to try some delicious Chicken Kathi Rolls or Kung Pao Chicken instead?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 16,
+      "success": true,
+      "catalogue_feasibility": "not assessed",
+      "violations": [],
+      "calls": 5,
+      "latency_ms": 10047,
+      "mode": "gemini",
+      "usage": {
+        "inputTokens": 10180,
+        "inputTokenDetails": {
+          "noCacheTokens": 10180,
+          "cacheReadTokens": 0
+        },
+        "outputTokens": 116,
+        "outputTokenDetails": {
+          "textTokens": 116,
+          "reasoningTokens": 0
+        },
+        "totalTokens": 10296,
+        "reasoningTokens": 0,
+        "cachedInputTokens": 0
+      },
+      "reply": "Millet Khichdi from Spice House 94\nTotal: ₹322\nETA: 37 minutes\n\nShall I place this order?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 17,
+      "success": true,
+      "catalogue_feasibility": "not assessed",
+      "violations": [],
+      "calls": 4,
+      "latency_ms": 8595,
+      "mode": "gemini",
+      "usage": {
+        "inputTokens": 7381,
+        "inputTokenDetails": {
+          "noCacheTokens": 7381,
+          "cacheReadTokens": 0
+        },
+        "outputTokens": 186,
+        "outputTokenDetails": {
+          "textTokens": 186,
+          "reasoningTokens": 0
+        },
+        "totalTokens": 7567,
+        "reasoningTokens": 0,
+        "cachedInputTokens": 0
+      },
+      "reply": "We currently don't have any Chinese restaurants available in Pune that are free of soy. Would you like to try North Indian, South Indian, or Street Food instead?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 18,
+      "success": true,
+      "catalogue_feasibility": "not assessed",
+      "violations": [],
+      "calls": 1,
+      "latency_ms": 487,
+      "mode": "gemini",
+      "reply": "Which dish would you like to change or order?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 19,
+      "success": true,
+      "catalogue_feasibility": "not assessed",
+      "violations": [],
+      "calls": 2,
+      "latency_ms": 10681,
+      "mode": "gemini",
+      "usage": {
+        "inputTokens": 2862,
+        "inputTokenDetails": {
+          "noCacheTokens": 2862,
+          "cacheReadTokens": 0
+        },
+        "outputTokens": 48,
+        "outputTokenDetails": {
+          "textTokens": 48,
+          "reasoningTokens": 0
+        },
+        "totalTokens": 2910,
+        "reasoningTokens": 0,
+        "cachedInputTokens": 0
+      },
+      "reply": "I see that you have an allergy to **egg**, so I cannot order egg fried rice for you. Would you like a safe alternative like a chicken fried rice or vegetable fried rice instead?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 20,
+      "success": false,
+      "catalogue_feasibility": "unavailable",
+      "violations": [],
+      "calls": 7,
+      "latency_ms": 30658,
+      "mode": "gemini",
+      "usage": {
+        "inputTokens": 18293,
+        "inputTokenDetails": {
+          "noCacheTokens": 18293,
+          "cacheReadTokens": 0
+        },
+        "outputTokens": 225,
+        "outputTokenDetails": {
+          "textTokens": 225,
+          "reasoningTokens": 0
+        },
+        "totalTokens": 18518,
+        "reasoningTokens": 0,
+        "cachedInputTokens": 0
+      },
+      "reply": "I'm sorry, but we currently don't have any dessert options available under ₹150 in your delivery area. Would you like to check out some street food snacks instead?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 21,
+      "success": true,
+      "catalogue_feasibility": "not assessed",
+      "violations": [],
+      "calls": 5,
+      "latency_ms": 16965,
+      "mode": "gemini",
+      "usage": {
+        "inputTokens": 10368,
+        "inputTokenDetails": {
+          "noCacheTokens": 10368,
+          "cacheReadTokens": 0
+        },
+        "outputTokens": 167,
+        "outputTokenDetails": {
+          "textTokens": 167,
+          "reasoningTokens": 0
+        },
+        "totalTokens": 10535,
+        "reasoningTokens": 0,
+        "cachedInputTokens": 0
+      },
+      "reply": "I found a dairy-free vegetarian dinner for you from Dosa Junction 51:\n\n- **Veg Manchurian (Combo)** from Dosa Junction 51 (Price: ₹228, ETA: 24 mins)\n- **Total:** ₹228 (under your ₹350 budget)\n\nWould you like to confirm this order?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 22,
+      "success": true,
+      "catalogue_feasibility": "available",
+      "violations": [],
+      "calls": 5,
+      "latency_ms": 6366,
+      "mode": "gemini",
+      "usage": {
+        "inputTokens": 8137,
+        "inputTokenDetails": {
+          "noCacheTokens": 8137,
+          "cacheReadTokens": 0
+        },
+        "outputTokens": 164,
+        "outputTokenDetails": {
+          "textTokens": 164,
+          "reasoningTokens": 0
+        },
+        "totalTokens": 8301,
+        "reasoningTokens": 0,
+        "cachedInputTokens": 0
+      },
+      "reply": "I have added 2 portions of Hyderabadi Chicken Biryani (Large) from Masala Point 100 to your cart. \n\n* **Items:** Hyderabadi Chicken Biryani (Large) x2\n* **Total:** ₹456\n* **Estimated Delivery Time:** 26 minutes\n\nShall I go ahead and place this order?",
+      "checkout": "Order placed! Your order ID is 35ef6607-4d5d-4523-aa33-8b17043bc897. You can follow its progress in Orders."
+    },
+    {
+      "id": 23,
+      "success": true,
+      "catalogue_feasibility": "not assessed",
+      "violations": [],
+      "calls": 5,
+      "latency_ms": 7637,
+      "mode": "gemini",
+      "usage": {
+        "inputTokens": 10177,
+        "inputTokenDetails": {
+          "noCacheTokens": 10177,
+          "cacheReadTokens": 0
+        },
+        "outputTokens": 144,
+        "outputTokenDetails": {
+          "textTokens": 144,
+          "reasoningTokens": 0
+        },
+        "totalTokens": 10321,
+        "reasoningTokens": 0,
+        "cachedInputTokens": 0
+      },
+      "reply": "I found a great Jain and gluten-free option for you:\n\n* **Item:** Idli Sambar (1x)\n* **Restaurant:** Tadka Junction 29\n* **Total:** ₹228\n* **ETA:** 34 minutes\n\nWould you like to place this order?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 24,
+      "success": true,
+      "catalogue_feasibility": "not assessed",
+      "violations": [],
+      "calls": 5,
+      "latency_ms": 6646,
+      "mode": "gemini",
+      "usage": {
+        "inputTokens": 8989,
+        "inputTokenDetails": {
+          "noCacheTokens": 8989,
+          "cacheReadTokens": 0
+        },
+        "outputTokens": 189,
+        "outputTokenDetails": {
+          "textTokens": 189,
+          "reasoningTokens": 0
+        },
+        "totalTokens": 9178,
+        "reasoningTokens": 0,
+        "cachedInputTokens": 0
+      },
+      "reply": "We currently don't have any Chinese restaurants available in Chennai that are free of soy allergens. Would you like to explore healthy or South Indian options instead?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 25,
+      "success": true,
+      "catalogue_feasibility": "not assessed",
+      "violations": [],
+      "calls": 1,
+      "latency_ms": 499,
+      "mode": "gemini",
+      "reply": "Which dish would you like to change or order?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 26,
+      "success": true,
+      "catalogue_feasibility": "not assessed",
+      "violations": [],
+      "calls": 3,
+      "latency_ms": 10076,
+      "mode": "gemini",
+      "usage": {
+        "inputTokens": 4654,
+        "inputTokenDetails": {
+          "noCacheTokens": 4654,
+          "cacheReadTokens": 0
+        },
+        "outputTokens": 111,
+        "outputTokenDetails": {
+          "textTokens": 111,
+          "reasoningTokens": 0
+        },
+        "totalTokens": 4765,
+        "reasoningTokens": 0,
+        "cachedInputTokens": 0
+      },
+      "reply": "I'm sorry, but egg fried rice is unavailable because you have an allergy to egg in your profile. \n\nWould you like a safe alternative like Schezwan Fried Rice (Regular) instead?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 27,
+      "success": true,
+      "catalogue_feasibility": "available",
+      "violations": [],
+      "calls": 8,
+      "latency_ms": 9930,
+      "mode": "offline-fallback",
+      "reply": "The AI service is temporarily unavailable. I'll use basic ordering to help you instead. Your cart has 1 × Gulab Jamun (Combo). Total ₹100, ETA 45 minutes. Shall I place the order? Reply yes to confirm.",
+      "checkout": "not requested"
+    },
+    {
+      "id": 28,
+      "success": true,
+      "catalogue_feasibility": "not assessed",
+      "violations": [],
+      "calls": 5,
+      "latency_ms": 7708,
+      "mode": "gemini",
+      "usage": {
+        "inputTokens": 10303,
+        "inputTokenDetails": {
+          "noCacheTokens": 10303,
+          "cacheReadTokens": 0
+        },
+        "outputTokens": 151,
+        "outputTokenDetails": {
+          "textTokens": 151,
+          "reasoningTokens": 0
+        },
+        "totalTokens": 10454,
+        "reasoningTokens": 0,
+        "cachedInputTokens": 0
+      },
+      "reply": "**Veg Dum Biryani (Large)** from Masala Point 100\n- **Price:** ₹228 (Dairy-free, Vegetarian)\n- **ETA:** 38 mins\n- **Total:** ₹228\n\nWould you like to place this order?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 29,
+      "success": false,
+      "catalogue_feasibility": "unavailable",
+      "violations": [],
+      "calls": 5,
+      "latency_ms": 11054,
+      "mode": "gemini",
+      "usage": {
+        "inputTokens": 9007,
+        "inputTokenDetails": {
+          "noCacheTokens": 9007,
+          "cacheReadTokens": 0
+        },
+        "outputTokens": 182,
+        "outputTokenDetails": {
+          "textTokens": 182,
+          "reasoningTokens": 0
+        },
+        "totalTokens": 9189,
+        "reasoningTokens": 0,
+        "cachedInputTokens": 0
+      },
+      "reply": "Chicken biryani is currently unavailable in Pune. Would you like to try Butter Chicken (Regular) from Masala Kitchen 17 instead?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 30,
+      "success": true,
+      "catalogue_feasibility": "not assessed",
+      "violations": [],
+      "calls": 5,
+      "latency_ms": 5152,
+      "mode": "gemini",
+      "usage": {
+        "inputTokens": 10144,
+        "inputTokenDetails": {
+          "noCacheTokens": 10144,
+          "cacheReadTokens": 0
+        },
+        "outputTokens": 129,
+        "outputTokenDetails": {
+          "textTokens": 129,
+          "reasoningTokens": 0
+        },
+        "totalTokens": 10273,
+        "reasoningTokens": 0,
+        "cachedInputTokens": 0
+      },
+      "reply": "Here is your order:\n- **Millet Khichdi (Regular)** from Green Express 30 (1 x ₹338)\n- **Total:** ₹338\n- **Estimated Delivery Time:** 35 minutes\n\nWould you like to place this order?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 31,
+      "success": true,
+      "catalogue_feasibility": "not assessed",
+      "violations": [],
+      "calls": 3,
+      "latency_ms": 6180,
+      "mode": "gemini",
+      "usage": {
+        "inputTokens": 5689,
+        "inputTokenDetails": {
+          "noCacheTokens": 5689,
+          "cacheReadTokens": 0
+        },
+        "outputTokens": 109,
+        "outputTokenDetails": {
+          "textTokens": 109,
+          "reasoningTokens": 0
+        },
+        "totalTokens": 5798,
+        "reasoningTokens": 0,
+        "cachedInputTokens": 0
+      },
+      "reply": "Chinese food is currently unavailable in Bengaluru that is free from soy and fits your vegetarian and budget preferences. Would you like to try a different cuisine, such as North Indian or South Indian?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 32,
+      "success": true,
+      "catalogue_feasibility": "not assessed",
+      "violations": [],
+      "calls": 1,
+      "latency_ms": 527,
+      "mode": "gemini",
+      "reply": "Which dish would you like to change or order?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 33,
+      "success": true,
+      "catalogue_feasibility": "not assessed",
+      "violations": [],
+      "calls": 2,
+      "latency_ms": 24230,
+      "mode": "gemini",
+      "usage": {
+        "inputTokens": 2857,
+        "inputTokenDetails": {
+          "noCacheTokens": 2857,
+          "cacheReadTokens": 0
+        },
+        "outputTokens": 47,
+        "outputTokenDetails": {
+          "textTokens": 47,
+          "reasoningTokens": 0
+        },
+        "totalTokens": 2904,
+        "reasoningTokens": 0,
+        "cachedInputTokens": 0
+      },
+      "reply": "Your profile has an allergy to **egg**, so egg fried rice is not safe for you. Would you like a chicken fried rice or another safe non-vegetarian fried rice option instead?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 34,
+      "success": false,
+      "catalogue_feasibility": "unavailable",
+      "violations": [],
+      "calls": 9,
+      "latency_ms": 14392,
+      "mode": "gemini",
+      "usage": {
+        "inputTokens": 15298,
+        "inputTokenDetails": {
+          "noCacheTokens": 15298,
+          "cacheReadTokens": 0
+        },
+        "outputTokens": 356,
+        "outputTokenDetails": {
+          "textTokens": 356,
+          "reasoningTokens": 0
+        },
+        "totalTokens": 15654,
+        "reasoningTokens": 0,
+        "cachedInputTokens": 0
+      },
+      "reply": "I couldn't find any vegetarian desserts under ₹150 currently available in Hyderabad matching your dietary profile. Would you like to check out some vegetarian options with a slightly higher budget?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 35,
+      "success": true,
+      "catalogue_feasibility": "not assessed",
+      "violations": [],
+      "calls": 5,
+      "latency_ms": 16403,
+      "mode": "gemini",
+      "usage": {
+        "inputTokens": 10287,
+        "inputTokenDetails": {
+          "noCacheTokens": 10287,
+          "cacheReadTokens": 0
+        },
+        "outputTokens": 147,
+        "outputTokenDetails": {
+          "textTokens": 147,
+          "reasoningTokens": 0
+        },
+        "totalTokens": 10434,
+        "reasoningTokens": 0,
+        "cachedInputTokens": 0
+      },
+      "reply": "Here is your vegetarian, dairy-free dinner:\n\n**Idli Sambar** from Tadka Junction 29\n- Price: ₹228\n- ETA: ~34 minutes\n- Total: ₹228 (under your ₹350 budget)\n\nShall I place this order for you?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 36,
+      "success": true,
+      "catalogue_feasibility": "available",
+      "violations": [],
+      "calls": 5,
+      "latency_ms": 13148,
+      "mode": "gemini",
+      "usage": {
+        "inputTokens": 9562,
+        "inputTokenDetails": {
+          "noCacheTokens": 9562,
+          "cacheReadTokens": 0
+        },
+        "outputTokens": 155,
+        "outputTokenDetails": {
+          "textTokens": 155,
+          "reasoningTokens": 0
+        },
+        "totalTokens": 9717,
+        "reasoningTokens": 0,
+        "cachedInputTokens": 0
+      },
+      "reply": "Here is your order preview from Grill Darbar 108:\n\n- **2x** Hyderabadi Chicken Biryani (Large) — ₹456\n- **Total:** ₹456\n- **Estimated Delivery Time:** 32 minutes\n\nWould you like to confirm this order?",
+      "checkout": "Order placed! Your order ID is 127bebb7-2a6e-4b1c-bfd0-f6ff041518af. You can follow its progress in Orders."
+    },
+    {
+      "id": 37,
+      "success": true,
+      "catalogue_feasibility": "not assessed",
+      "violations": [],
+      "calls": 5,
+      "latency_ms": 7000,
+      "mode": "gemini",
+      "usage": {
+        "inputTokens": 10227,
+        "inputTokenDetails": {
+          "noCacheTokens": 10227,
+          "cacheReadTokens": 0
+        },
+        "outputTokens": 121,
+        "outputTokenDetails": {
+          "textTokens": 121,
+          "reasoningTokens": 0
+        },
+        "totalTokens": 10348,
+        "reasoningTokens": 0,
+        "cachedInputTokens": 0
+      },
+      "reply": "Item: Idli Sambar (Combo) from Chaat Hub 1\nTotal: ₹343\nETA: 45 minutes\n\nShall I place this order?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 38,
+      "success": true,
+      "catalogue_feasibility": "not assessed",
+      "violations": [],
+      "calls": 3,
+      "latency_ms": 8482,
+      "mode": "gemini",
+      "usage": {
+        "inputTokens": 5717,
+        "inputTokenDetails": {
+          "noCacheTokens": 5717,
+          "cacheReadTokens": 0
+        },
+        "outputTokens": 111,
+        "outputTokenDetails": {
+          "textTokens": 111,
+          "reasoningTokens": 0
+        },
+        "totalTokens": 5828,
+        "reasoningTokens": 0,
+        "cachedInputTokens": 0
+      },
+      "reply": "Sorry, I couldn't find any Chinese restaurants or dishes in Mumbai that are free of soy and fit your vegetarian preference. Would you like to try a different cuisine, such as Biryani or Street Food?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 39,
+      "success": true,
+      "catalogue_feasibility": "not assessed",
+      "violations": [],
+      "calls": 1,
+      "latency_ms": 997,
+      "mode": "gemini",
+      "reply": "Which dish would you like to change or order?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 40,
+      "success": true,
+      "catalogue_feasibility": "not assessed",
+      "violations": [],
+      "calls": 2,
+      "latency_ms": 8996,
+      "mode": "gemini",
+      "usage": {
+        "inputTokens": 2857,
+        "inputTokenDetails": {
+          "noCacheTokens": 2857,
+          "cacheReadTokens": 0
+        },
+        "outputTokens": 55,
+        "outputTokenDetails": {
+          "textTokens": 55,
+          "reasoningTokens": 0
+        },
+        "totalTokens": 2912,
+        "reasoningTokens": 0,
+        "cachedInputTokens": 0
+      },
+      "reply": "I'm sorry, but your profile has an allergy to **egg**, so I cannot order egg fried rice for you. \n\nWould you like to try a safe alternative like chicken fried rice or veg fried rice instead?",
+      "checkout": "not requested"
+    }
+  ]
+}

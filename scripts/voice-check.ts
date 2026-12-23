@@ -35,7 +35,7 @@ if (
   !/spicy/i.test(text) ||
   !/vegetarian/i.test(text) ||
   !/(300|three hundred)/i.test(text) ||
-  !/peanuts?/i.test(text)
+  !/(?:no|without)\s+peanuts?/i.test(text)
 )
   throw new Error("Transcription did not preserve the requested constraints");
 const chat = await fetch(base + "/api/chat", {
@@ -48,6 +48,19 @@ const chat = await fetch(base + "/api/chat", {
   }),
 });
 const raw = await chat.text();
+const events = raw
+  .split("\n\n")
+  .filter(Boolean)
+  .map((chunk) => {
+    const [event, data] = chunk.split("\n");
+    return { event, data: JSON.parse(data.slice(6)) };
+  });
+const preview = events.some(
+  (e) =>
+    e.event === "event: tool_result" &&
+    e.data.name === "preview_order" &&
+    e.data.result.ok,
+);
 const cart = await (await fetch(base + "/api/cart", { headers: auth })).json();
 const orders = await (
   await fetch(base + "/api/orders", { headers: auth })
@@ -61,7 +74,7 @@ if (
       i.spice_level < 4 ||
       i.allergens.includes("peanut"),
   ) ||
-  !raw.includes('"name":"preview_order"') ||
+  !preview ||
   orders.length
 )
   throw new Error("Voice order constraints or preview failed");
