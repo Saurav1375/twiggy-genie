@@ -1,0 +1,97 @@
+# Twiggy Genie architecture
+
+## Components
+
+```mermaid
+flowchart LR
+    User[Genie web app] -->|SSE chat| Agent[Gemini or offline agent]
+    Agent -->|Authenticated HTTP MCP client| MCP[MCP server]
+    External[External MCP assistant] -->|Bearer token| MCP
+    API[Commerce REST API] --> Commerce[Commerce service]
+    MCP --> Commerce
+    Commerce --> DB[(PostgreSQL)]
+    DB --> Simulator[Timestamp-based simulator]
+    Simulator -->|SSE state| User
+```
+
+One Node.js process serves the React frontend, Express API, MCP HTTP transport and streaming chat. Genie connects as an ordinary MCP client over loopback HTTP. Hosted PostgreSQL persists business state independently of the process. For development, PGlite runs the same PostgreSQL SQL statements locally.
+
+## Data model
+
+| Entity | Purpose |
+| --- | --- |
+| users | Account, password hash, profile, active cart, revision and current order budget |
+| sessions | Hashed opaque bearer tokens, owner and expiration |
+| restaurants, dishes | Seeded catalogue with original IDs |
+| confirmations | Random ID, owner, cart revision, total, expiration, stage and consumption |
+| orders | Owner, immutable price and dish snapshots, address, timestamp and cancellation |
+| group_invites | Hashed expiring share code plus owner and revocation state |
+
+Catalogue JSON is immutable within a deployment and loaded into memory for fast filtering. The same original data is upserted to PostgreSQL at startup. Parameterized SQL and transaction helpers provide persistence. Cart items are stored as JSON in the user row because there is one active cart per user and locking that row makes checkout and edit concurrency simple.
+
+## Authentication and isolation
+
+Passwords are salted and hashed with scrypt. Login issues 256-bit random bearer tokens, and only the SHA-256 token hashes are persisted. Tokens expire after 30 days and are revocable on logout.
+
+User identity comes from the bearer token on each HTTP or MCP request. Tool arguments cannot select the user performing an operation. All private order lookups include the authenticated owner. Group links authorize additions to a specified shared cart, with owner and guest validation, while private orders remain isolated.
+
+## Commerce constraints
+
+Filtering uses the catalogue's dish-level dietary and allergen metadata. Jain requires vegetarian and Jain-friendly, vegetarian permits only veg, eggetarian permits veg and egg, and nonveg permits all types. Mutations and checkout validate on the server even when a client bypasses search.
+
+The default profile budget caps the cart unless the client communicates explicit approval of an order-specific budget. Genie keeps request-level max total and additional dietary constraints across chat turns and checks those before mutating or previewing the cart. An order total is calculated from authoritative prices and quantities.
+
+City, frozen availability flag and ETA are computed from the dataset. ETA is preparation time plus distance divided by 25 km/h. Multiple dish ETAs use the maximum estimate; this is a simplified simulated delivery model.
+
+Raw descriptions may contain prompt injection. They remain in the source catalogue but are excluded from model-facing restaurant responses. Tool instructions and results are distinct from the agent system instructions.
+
+## Confirmation and concurrency
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant A as Genie
+    participant M as MCP
+    participant D as PostgreSQL
+    A->>M: preview_order
+    M->>D: Lock user, validate cart, create expiring confirmation
+    M-->>A: Cart snapshot and confirmation ID
+    A-->>U: Preview and question
+    U->>A: Yes
+    A->>M: place_order(confirmation_id)
+    M->>D: Lock user and confirmation, revalidate
+    alt total > ₹2,000 and first stage
+        D-->>M: Consume ID and issue stage-two ID
+        A-->>U: Ask for second approval
+        U->>A: Yes
+        A->>M: place_order(new_confirmation_id)
+    end
+    M->>D: Consume ID, insert immutable order, clear cart
+    M-->>A: Order ID
+```
+
+Confirmation IDs expire after five minutes and bind user, revision and total. Any cart or profile update increments the revision. Checkout locks the user row and confirmation within a transaction before validation. Two concurrent calls for the same confirmation result in one order maximum. The high-value stage uses a separate ID and does not create an order on the initial place call.
+
+External MCP clients are instructed to obtain user consent; the server verifies the capability and its state but cannot inspect another assistant's chat transcript. Genie removes the place tool from the model's tool set and calls it directly only on a distinct affirmative user message after a successful preview. Conversation approval state is kept in memory, so restarting the service requires a fresh preview.
+
+## Streaming and agent decisions
+
+Genie passes the available MCP tool schemas to Gemini and streams model text and actual tool events to the browser. Ambiguous requests should ask for one focused clarification. The offline mode uses explicit command patterns for basic food selection, questions, quantities, replacements and checkout. It is deliberately limited, with a visible UI label.
+
+The web client streams the current order and cart state every three seconds. Order status is derived from the elapsed time since a persisted placement timestamp, so process restarts do not pause delivery progress. No real money is charged.
+
+Voice input and speech playback use browser capabilities; support depends on the browser. Gemini can respond in the language used by the customer. Order history provides basic preference memory. Group ordering uses expiring invites, server-side validation and the normal checkout flow.
+
+## Files
+
+- `src/commerce.ts` — authentication, profiles, catalogue search, cart, checkout, orders and groups.
+- `src/mcp.ts` — official MCP SDK tool definitions and HTTP transport.
+- `src/agent.ts` — chat orchestration, consent and model integration.
+- `src/db.ts` — PostgreSQL/PGlite connectivity, schema and seed.
+- `src/server.ts` — HTTP routes and SSE endpoints.
+- `web/` — React interface.
+- `scripts/eval.ts`, `tests/`, `e2e/` — evaluation and verification.
+
+## Known limitations
+
+Live hosted PostgreSQL and the Gemini provider require credentials and must be verified after deployment. Local measurements use the offline mode. The demo assumes one user address coordinate pair, a static availability snapshot and a simplified multi-restaurant ETA. A production integration would require geocoding, merchant hours, per-restaurant fulfillment and payment handling.

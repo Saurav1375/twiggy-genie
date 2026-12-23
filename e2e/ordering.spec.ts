@@ -1,0 +1,19 @@
+import { test, expect } from "@playwright/test";
+test("demo user orders through chat and sees live status", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Try a demo account" }).click();
+  await expect(
+    page.getByRole("heading", { name: "What are you craving today?" }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Something spicy under ₹300" })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Confirm order" }),
+  ).toBeVisible();
+  await expect(page.getByText("Order preview", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Confirm order" }).click();
+  await expect(page.getByText(/Order placed!/)).toBeVisible();
+  await page.getByRole("button", { name: "Orders", exact: true }).click();
+  await expect(page.getByText("PLACED", { exact: true })).toBeVisible();
+});

@@ -12,6 +12,7 @@ jobs:
       - run: npm ci --include=dev
       - run: npm run check
       - run: npm run build
+      - run: npx playwright install --with-deps chromium
       - name: Start service and run remote MCP tests
         run: |
           npm start > server.log 2>&1 &
@@ -20,6 +21,7 @@ jobs:
             sleep 1
           done
           npm test
+          npm run test:e2e
       - name: Print server logs on failure
         if: failure()
         run: cat server.log
