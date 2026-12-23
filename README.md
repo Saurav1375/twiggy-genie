@@ -119,28 +119,42 @@ npm run eval
 
 Set `TWIGGY_BASE_URL` to target a hosted deployment. The eval script runs all 40 supplied intents through `/api/chat` with fresh users, observes tool events and persisted state, and checks checkout after a separate affirmative message for applicable intents. It saves the measured run in [eval-results.json](eval-results.json). To evaluate Gemini cost, set `EVAL_INPUT_USD_PER_MILLION` and `EVAL_OUTPUT_USD_PER_MILLION` to the applicable model prices when running the eval.
 
-### Measured local results
+### Measured evaluation results
 
-| Metric | Result |
-| --- | --- |
-| Mode | Offline ordering mode, actual remote MCP HTTP |
-| Task success | 35/40 (87.5%) |
-| Observed constraint violations | 0 |
-| Average tool calls | 4.50 |
-| Mean latency | 23.45 ms |
-| P95 latency | 36 ms |
-| Model tokens / cost | 0 / $0 (no LLM calls) |
+The [full report](eval-results.json) records the 40-intent Gemini run against the deployed Render/Neon service at commit `b4e0c10`. The previous offline run is included for comparison.
 
-Ten integration and commerce tests passed, and the Chromium end-to-end checkout test passed. GitHub Actions verifies the TypeScript build and remote MCP integration tests.
+| Metric | Local offline baseline | Live Gemini 3.5 Flash-Lite baseline |
+| --- | ---: | ---: |
+| Task success | 35/40 (87.5%) | 31/40 (77.5%) |
+| Observed constraint violations | 0 | 0 |
+| Average tool calls | 4.50 | 4.75 |
+| Mean latency | 23.45 ms | 12.52 s |
+| P95 latency | 36 ms | 25.94 s |
+| Input / output tokens | 0 / 0 | 539,324 / 5,922 |
+| Estimated cost | $0 | $0.1766 |
 
-These measurements reflect the local run without a Gemini key. Gemini quality, token usage, deployment latency and paid model costs require a separate run with credentials.
+Gemini cost is the paid-tier equivalent using $0.30 per million input tokens and $2.50 per million output tokens ([Google's pricing](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.5-flash-lite)). The free tier has no token charge within its quota. The script measures wall-clock response and checkout time and does not include the configured interval between intents.
 
-### Failure analysis
+Ten integration and commerce tests passed locally. All seven remote MCP integration tests and the Chromium browser checkout test passed on Render in offline mode. GitHub Actions verifies the TypeScript build and integration tests. The live Gemini baseline independently verified checkout through the actual remote tool transport.
 
-- Intent 5 asks for ten paneer biryanis in Pune and expects a second high-value approval. The dataset has no open Biryani restaurant in Pune. The agent reports unavailability, so this intent fails the strict task-success check. The independent high-value integration test places an available ₹2,401 cart only after two confirmation IDs are consumed.
-- Intents 15 and 29 request chicken biryani in Delhi and Pune, which do not have open Biryani restaurants. An early fallback offered unrelated food. The agent now searches the requested cuisine before reporting that no match is available.
-- Intents 20 and 34 ask for an allergen-safe dessert under ₹150 in Mumbai and Hyderabad. No matching open dessert venue is available. The agent asks for a different cuisine or delivery time, and the strict evaluator marks these intents as failures.
-- Intent 6 names Spice House 7, while dataset R007 is Dosa Junction 7. The agent reports the missing match and offers a safe alternative. An independent MCP integration test verifies raw restaurant descriptions are omitted from results.
+To reproduce the live run:
+
+```bash
+TWIGGY_BASE_URL=https://twiggy-genie-9q56.onrender.com \
+  EVAL_INPUT_USD_PER_MILLION=0.30 EVAL_OUTPUT_USD_PER_MILLION=2.50 \
+  EVAL_PAUSE_MS=3000 npm run eval
+```
+
+Use `EVAL_IDS` with comma-separated intent IDs and `EVAL_OUTPUT_FILE` to run a targeted regression without overwriting the baseline.
+
+### Failure analysis and changes
+
+- Intent 4 asks for "something nice". The model initially selected a dish and previewed it. A code-level clarification guard now asks what the user wants before modifying the cart. It also handles an empty-cart "make it two" request.
+- Intents 8 and 22 requested chicken biryani for two. The model selected a dish priced above half the available default budget even though affordable matches existed. The revised prompt instructs the model to divide the remaining budget by quantity and search for cheaper matching dishes before asking to raise the budget.
+- Intent 30 offered several Jain, gluten-free options without creating a preview. The revised prompt encourages selecting a safe dish when the request already provides useful constraints.
+- Intent 20 returned an empty reply. The new provider-failure recovery uses the basic MCP ordering path when safe, or preserves the edited cart and requests a new review. A simulated invalid-key test produced a safe cart preview and no order before consent.
+- Intents 5, 15 and 29 request biryani in cities with no open Biryani restaurants. Intent 34 requests a nut-free dessert under ₹150 in a city without an eligible match. The agent communicates unavailability; strict task-success checks count these as failures.
+- Intent 6 names Spice House 7, while dataset R007 is Dosa Junction 7. The revised prompt requires an explicit substitution offer when a named restaurant is missing. The MCP integration test verifies raw restaurant descriptions are omitted from results.
 
 ## Deployment
 
@@ -152,7 +166,7 @@ The repository includes [render.yaml](render.yaml), configured for a free Render
 4. Deploy the service and verify `/health`, `/api/eval/token`, authenticated `/mcp` and browser checkout at the assigned HTTPS URL.
 5. Run the evaluations against the live service and keep it active through January 31.
 
-The hosted service uses free compute and can sleep after inactivity. No deployment credentials are checked into the repository.
+The deployed service uses free compute and can sleep after inactivity. Its first request after a cold start may take about a minute. No deployment credentials are checked into the repository.
 
 ## Architecture
 

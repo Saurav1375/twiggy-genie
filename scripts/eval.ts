@@ -4,6 +4,11 @@ const base = process.env.TWIGGY_BASE_URL || "http://localhost:3000";
 const intents = JSON.parse(readFileSync("data/intents.json", "utf8"));
 const dataset = JSON.parse(readFileSync("data/dishes.json", "utf8"));
 const report: any[] = [];
+const selectedIds = process.env.EVAL_IDS?.split(",").map(Number);
+const selectedIntents = intents.filter(
+  (intent: any) => !selectedIds || selectedIds.includes(intent.id),
+);
+if (!selectedIntents.length) throw new Error("No evaluation intents selected");
 async function request(path: string, token = "", body?: unknown) {
   const res = await fetch(base + path, {
     method: body === undefined ? "GET" : "POST",
@@ -35,9 +40,13 @@ async function turn(token: string, messages: any[]) {
     calls: events.filter((e) => e.event === "tool_start").length,
     mode: events.find((e) => e.event === "done")?.data.mode,
     usage: events.find((e) => e.event === "usage")?.data,
+    error: events.find((e) => e.event === "error")?.data.message,
   };
 }
-for (const intent of intents) {
+for (const intent of selectedIntents) {
+  const pause = Number(process.env.EVAL_PAUSE_MS || 0);
+  if (report.length && pause > 0)
+    await new Promise((resolve) => setTimeout(resolve, pause));
   const start = performance.now();
   try {
     const { token } = await (
@@ -79,7 +88,7 @@ for (const intent of intents) {
     const rejected = first.events.some(
       (t) => t.event === "tool_result" && t.data.result.ok === false,
     );
-    let success = violations.length === 0;
+    let success = violations.length === 0 && !first.error;
     let calls = first.calls;
     let checkout = "not requested";
     let totalUsage = first.usage;
@@ -111,7 +120,7 @@ for (const intent of intents) {
       calls += second.calls;
       checkout = second.text;
       const after = await (await request("/api/orders", token)).json();
-      success &&= after.length === 1 && before.length === 0;
+      success &&= after.length === 1 && before.length === 0 && !second.error;
       if (after.length !== 1) violations.push("checkout failed");
       if (second.usage)
         totalUsage = {
@@ -148,8 +157,13 @@ for (const intent of intents) {
       usage: totalUsage,
       reply: first.text,
       checkout,
+      ...(first.error ? { error: first.error } : {}),
     });
-    console.log(intent.id, success ? "PASS" : "FAIL", first.text.slice(0, 120));
+    console.log(
+      intent.id,
+      success ? "PASS" : "FAIL",
+      (first.error || first.text).slice(0, 120),
+    );
   } catch (e) {
     report.push({
       id: intent.id,
@@ -169,6 +183,8 @@ const input = report.reduce((s, r) => s + (r.usage?.inputTokens || 0), 0),
   output = report.reduce((s, r) => s + (r.usage?.outputTokens || 0), 0);
 const modes = [...new Set(report.map((r) => r.mode).filter(Boolean))];
 const summary = {
+  target_url: base,
+  completed_at: new Date().toISOString(),
   intents: report.length,
   passed: report.filter((r) => r.success).length,
   success_rate: report.filter((r) => r.success).length / report.length,
@@ -189,7 +205,7 @@ const summary = {
       : null,
 };
 writeFileSync(
-  "eval-results.json",
+  process.env.EVAL_OUTPUT_FILE || "eval-results.json",
   JSON.stringify({ summary, report }, null, 2) + "\n",
 );
 console.log(summary);
