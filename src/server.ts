@@ -1,4 +1,4 @@
-import "dotenv/config";
+import dotenv from "dotenv";
 import express from "express";
 import { z } from "zod";
 import path from "node:path";
@@ -8,6 +8,10 @@ import * as c from "./commerce.js";
 import { mcpHandler, invoke, definitions, type ToolName } from "./mcp.js";
 import { chat, activeChats, resetChatState } from "./agent.js";
 
+dotenv.config({
+  path: ["/etc/secrets/twiggy.env", ".env.local", ".env"],
+  quiet: true,
+});
 await initDb();
 const app = express();
 app.disable("x-powered-by");

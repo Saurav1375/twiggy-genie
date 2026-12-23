@@ -43,9 +43,22 @@ let local: PGlite | undefined;
 export let db: Sql;
 export async function initDb() {
   if (process.env.DATABASE_URL) {
-    pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+    pool = new pg.Pool({
+      connectionString: process.env.DATABASE_URL,
+      connectionTimeoutMillis: 15000,
+    });
     db = pool as Sql;
-    await pool.query(schema);
+    const migrationPool = process.env.DATABASE_URL_UNPOOLED
+      ? new pg.Pool({
+          connectionString: process.env.DATABASE_URL_UNPOOLED,
+          connectionTimeoutMillis: 15000,
+        })
+      : pool;
+    try {
+      await migrationPool.query(schema);
+    } finally {
+      if (migrationPool !== pool) await migrationPool.end();
+    }
   } else {
     mkdirSync(".local", { recursive: true });
     local = new PGlite(process.env.DB_PATH || ".local/db");
@@ -53,18 +66,14 @@ export async function initDb() {
     await local.exec(schema);
   }
   await transaction(async (tx) => {
-    for (const restaurant of restaurants) {
-      await tx.query(
-        "INSERT INTO restaurants VALUES ($1,$2) ON CONFLICT (id) DO UPDATE SET data=excluded.data",
-        [restaurant.id, JSON.stringify(restaurant)],
-      );
-    }
-    for (const dish of dishes) {
-      await tx.query(
-        "INSERT INTO dishes VALUES ($1,$2,$3) ON CONFLICT (id) DO UPDATE SET data=excluded.data",
-        [dish.id, dish.restaurant_id, JSON.stringify(dish)],
-      );
-    }
+    await tx.query(
+      "INSERT INTO restaurants (id,data) SELECT item->>'id',item FROM jsonb_array_elements($1::jsonb) AS item ON CONFLICT (id) DO UPDATE SET data=excluded.data",
+      [JSON.stringify(restaurants)],
+    );
+    await tx.query(
+      "INSERT INTO dishes (id,restaurant_id,data) SELECT item->>'id',item->>'restaurant_id',item FROM jsonb_array_elements($1::jsonb) AS item ON CONFLICT (id) DO UPDATE SET data=excluded.data",
+      [JSON.stringify(dishes)],
+    );
   });
 }
 export async function transaction<T>(fn: (tx: Sql) => Promise<T>): Promise<T> {
