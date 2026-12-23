@@ -1,5 +1,7 @@
 # Twiggy Genie
 
+**Live app:** https://twiggy-genie-9q56.onrender.com · **MCP:** https://twiggy-genie-9q56.onrender.com/mcp
+
 An AI food-ordering assistant for six Indian cities. Twiggy exposes a commerce API and an authenticated, remote Model Context Protocol (MCP) server. Genie uses the same MCP server to search dishes, edit carts, preview orders, obtain consent, and track deliveries.
 
 ## Run locally
@@ -17,7 +19,7 @@ Open http://localhost:3000. Sign up or select **Try a demo account**.
 
 The application seeds the supplied catalogue (120 restaurants, 3,000 dishes) on startup. Without a database URL it uses a durable local PostgreSQL-compatible PGlite database in `.local/db`. Set `DATABASE_URL` for hosted PostgreSQL such as Neon. The app loads deployment secrets from `/etc/secrets/twiggy.env`, then `.env.local` and `.env`; environment variables take precedence. Set `DATABASE_URL_UNPOOLED` for direct schema initialization. To run with local storage when Neon credentials are present, use `DATABASE_URL= DATABASE_URL_UNPOOLED= npm start`.
 
-Set `GOOGLE_GENERATIVE_AI_API_KEY` to enable Gemini via the Vercel AI SDK. The UI identifies the offline ordering mode when a key is absent. Offline mode implements a limited set of natural-language patterns through the actual MCP tools, so commerce, confirmation and order tracking can be exercised without model credits.
+Set `GOOGLE_GENERATIVE_AI_API_KEY` to enable Gemini 3.5 Flash-Lite via the Vercel AI SDK. The UI identifies the offline ordering mode when a key is absent. Offline mode implements a limited set of natural-language patterns through the actual MCP tools, so commerce, confirmation and order tracking can be exercised without model credits.
 
 ## Connect an external assistant
 

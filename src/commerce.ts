@@ -137,7 +137,7 @@ export async function changeProfile(id: string, profile: Profile) {
 }
 const restaurantById = new Map(restaurants.map((r) => [r.id, r]));
 const dishById = new Map(dishes.map((d) => [d.id, d]));
-function eta(d: Row, p: Profile) {
+export function eta(d: Row, p: Profile) {
   const r = restaurantById.get(d.restaurant_id)!;
   const [lat, lng] = cities[p.city];
   const rad = Math.PI / 180;
