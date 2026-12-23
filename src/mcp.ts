@@ -10,7 +10,7 @@ const dish = z.object({
   id: z.string(),
   restaurant_id: z.string(),
   name: z.string(),
-  veg_type: z.string(),
+  veg_type: z.enum(["veg", "egg", "nonveg"]),
   jain_friendly: z.boolean(),
   spice_level: z.number(),
   allergens: z.array(z.string()),
@@ -50,14 +50,26 @@ const preview = cart.extend({
 });
 const order = cart.extend({
   order_id: z.string(),
-  status: z.string(),
+  status: z.enum([
+    "PLACED",
+    "ACCEPTED",
+    "PREPARING",
+    "OUT_FOR_DELIVERY",
+    "DELIVERED",
+    "CANCELLED",
+  ]),
   created_at: z.string().optional(),
   address: z.string().optional(),
 });
 const error = z.object({
   code: z.string(),
   message: z.string(),
-  details: z.record(z.string(), z.unknown()),
+  details: z.object({
+    total: z.number().optional(),
+    budget: z.number().optional(),
+    budget_approval_id: z.string().optional(),
+    expires_in_seconds: z.number().optional(),
+  }),
 });
 const budget = z
   .number()
@@ -65,7 +77,9 @@ const budget = z
   .positive()
   .max(100000)
   .optional()
-  .describe("Only supply when the user explicitly approves this order budget");
+  .describe(
+    "Exact quoted total explicitly approved by the user, accompanied by budget_approval_id",
+  );
 const maxTotal = z
   .number()
   .int()
@@ -98,11 +112,17 @@ export const definitions = {
   },
   add_to_cart: {
     description:
-      "Add quantity of a dish to cart. Only override budget with explicit user approval.",
+      "Add quantity to cart. If BUDGET_EXCEEDED returns a budget_approval_id, ask the user to approve the exact total and retry with the ID and approved_budget.",
     input: z.object({
       dish_id: z.string(),
       quantity: qty.default(1),
       approved_budget: budget,
+      budget_approval_id: z
+        .string()
+        .optional()
+        .describe(
+          "One-time approval ID from BUDGET_EXCEEDED; use only after explicit user approval",
+        ),
       max_order_total: maxTotal,
     }),
     output: cart,
@@ -115,6 +135,7 @@ export const definitions = {
         a.approved_budget,
         undefined,
         a.max_order_total,
+        a.budget_approval_id,
       ),
   },
   update_cart: {
@@ -125,6 +146,12 @@ export const definitions = {
       quantity: z.number().int().min(0).max(100),
       replace_dish_id: z.string().optional(),
       approved_budget: budget,
+      budget_approval_id: z
+        .string()
+        .optional()
+        .describe(
+          "One-time approval ID from BUDGET_EXCEEDED; use only after explicit user approval",
+        ),
       max_order_total: maxTotal,
     }),
     output: cart,
@@ -137,6 +164,7 @@ export const definitions = {
         a.approved_budget,
         a.replace_dish_id,
         a.max_order_total,
+        a.budget_approval_id,
       ),
   },
   view_cart: {
@@ -204,6 +232,31 @@ export async function mcpHandler(req: Request, res: Response, userId: string) {
       name,
       {
         description: def.description,
+        annotations: {
+          readOnlyHint: [
+            "search_restaurants",
+            "get_menu",
+            "view_cart",
+            "track_order",
+            "get_profile",
+            "list_orders",
+          ].includes(name),
+          destructiveHint: [
+            "update_cart",
+            "cancel_order",
+            "place_order",
+          ].includes(name),
+          idempotentHint: [
+            "search_restaurants",
+            "get_menu",
+            "view_cart",
+            "track_order",
+            "get_profile",
+            "list_orders",
+            "cancel_order",
+          ].includes(name),
+          openWorldHint: false,
+        },
         inputSchema: def.input as z.ZodObject<any>,
         outputSchema: z.object({
           ok: z.boolean(),
@@ -222,8 +275,18 @@ export async function mcpHandler(req: Request, res: Response, userId: string) {
           result = {
             ok: false,
             error: {
-              code: e instanceof c.CommerceError ? e.code : "INVALID_REQUEST",
-              message: e instanceof Error ? e.message : "Tool failed",
+              code:
+                e instanceof c.CommerceError
+                  ? e.code
+                  : e instanceof z.ZodError
+                    ? "INVALID_REQUEST"
+                    : "INTERNAL_ERROR",
+              message:
+                e instanceof c.CommerceError
+                  ? e.message
+                  : e instanceof z.ZodError
+                    ? "Invalid tool arguments"
+                    : "Tool failed. Please retry.",
               details: e instanceof c.CommerceError ? e.details : {},
             },
           };

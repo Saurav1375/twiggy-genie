@@ -22,7 +22,11 @@ function rateLimit(
   res: express.Response,
   next: express.NextFunction,
 ) {
-  if (!["/api/login", "/api/signup", "/api/eval/token"].includes(req.path)) {
+  if (
+    !["/api/login", "/api/signup", "/api/eval/token", "/api/chat"].includes(
+      req.path,
+    )
+  ) {
     next();
     return;
   }
@@ -31,7 +35,10 @@ function rateLimit(
   const limit = limits.get(key);
   if (!limit || limit.until <= now)
     limits.set(key, { count: 1, until: now + 60000 });
-  else if (++limit.count > (req.path === "/api/eval/token" ? 100 : 15)) {
+  else if (
+    ++limit.count >
+    (req.path === "/api/eval/token" ? 100 : req.path === "/api/chat" ? 100 : 15)
+  ) {
     res
       .status(429)
       .json({ error: "Too many requests. Try again in a minute." });
@@ -57,18 +64,14 @@ app.get("/health", (_req, res) =>
   }),
 );
 app.post("/api/eval/token", async (req, res) =>
-  res.status(201).json(await c.createUser(c.profileSchema.parse(req.body))),
+  res.status(201).json(await c.createUser(c.parseProfile(req.body))),
 );
 app.post("/api/signup", async (req, res) => {
   const { email, password } = authBody.parse(req.body);
   res
     .status(201)
     .json(
-      await c.createUser(
-        c.profileSchema.parse(req.body.profile),
-        email,
-        password,
-      ),
+      await c.createUser(c.parseProfile(req.body.profile), email, password),
     );
 });
 app.post("/api/login", async (req, res) => {
@@ -76,7 +79,7 @@ app.post("/api/login", async (req, res) => {
   const {
     rows: [u],
   } = await db.query("SELECT * FROM users WHERE email=$1", [email]);
-  if (!u?.password || !c.verifyPassword(password, u.password)) {
+  if (!u?.password || !(await c.verifyPassword(password, u.password))) {
     res.status(401).json({ error: "Invalid email or password" });
     return;
   }
@@ -107,7 +110,7 @@ app.get("/api/profile", async (_req, res) =>
 app.put("/api/profile", async (req, res) => {
   const profile = await c.changeProfile(
     res.locals.userId,
-    c.profileSchema.parse(req.body),
+    c.parseProfile(req.body),
   );
   resetChatState(res.locals.userId);
   res.json(profile);
@@ -153,6 +156,31 @@ app.post("/api/groups/:code/add", async (req, res) => {
 app.get("/api/cart", async (_req, res) =>
   res.json(await c.cart(res.locals.userId)),
 );
+app.post("/api/cart/items", async (req, res) =>
+  res.json(await invoke(res.locals.userId, "add_to_cart", req.body)),
+);
+app.patch("/api/cart/items/:id", async (req, res) =>
+  res.json(
+    await invoke(res.locals.userId, "update_cart", {
+      ...req.body,
+      dish_id: req.params.id,
+    }),
+  ),
+);
+app.delete("/api/cart/items/:id", async (req, res) =>
+  res.json(
+    await invoke(res.locals.userId, "update_cart", {
+      dish_id: req.params.id,
+      quantity: 0,
+    }),
+  ),
+);
+app.post("/api/orders/preview", async (_req, res) =>
+  res.json(await c.preview(res.locals.userId)),
+);
+app.post("/api/orders", async (req, res) =>
+  res.json(await invoke(res.locals.userId, "place_order", req.body)),
+);
 app.get("/api/orders", async (_req, res) =>
   res.json(await c.orders(res.locals.userId)),
 );
@@ -185,6 +213,12 @@ app.get("/api/orders/stream", async (req, res) => {
   const timer = setInterval(send, 3000);
   res.on("close", () => clearInterval(timer));
 });
+app.get("/api/orders/:id", async (req, res) =>
+  res.json(await c.track(res.locals.userId, req.params.id)),
+);
+app.post("/api/orders/:id/cancel", async (req, res) =>
+  res.json(await c.cancel(res.locals.userId, req.params.id)),
+);
 app.post("/api/tools/:name", async (req, res) => {
   if (!Object.hasOwn(definitions, req.params.name)) {
     res.status(404).json({ error: "Unknown tool" });
@@ -228,6 +262,18 @@ app.post("/api/chat", async (req, res) => {
     return;
   }
   const id = res.locals.userId;
+  const key = "chat-user:" + id;
+  const now = Date.now();
+  const limit = limits.get(key);
+  if (!limit || limit.until <= now)
+    limits.set(key, { count: 1, until: now + 60000 });
+  else if (++limit.count > 20) {
+    res
+      .set("Retry-After", String(Math.ceil((limit.until - now) / 1000)))
+      .status(429)
+      .json({ error: "Too many chat requests. Try again shortly." });
+    return;
+  }
   if (activeChats.has(id) || activeChats.size >= 20) {
     res.status(409).json({ error: "A response is already running" });
     return;
@@ -259,6 +305,9 @@ app.post("/api/chat", async (req, res) => {
     res.end();
   }
 });
+app.use("/api", (_req, res) =>
+  res.status(404).json({ error: "API endpoint not found" }),
+);
 if (existsSync("dist")) {
   app.use(express.static("dist"));
   app.get(/.*/, (_req, res) => res.sendFile(path.resolve("dist/index.html")));
@@ -295,7 +344,7 @@ app.use(
       res.status(409).json({ error: "Account already exists" });
       return;
     }
-    console.error(err);
+    console.error("Request failed:", err?.code ?? err?.name ?? "unknown");
     res.status(500).json({ error: "Internal server error" });
   },
 );

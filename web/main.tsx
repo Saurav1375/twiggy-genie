@@ -19,6 +19,7 @@ import {
   Volume2,
 } from "lucide-react";
 import "./style.css";
+import { localMealTime } from "../src/meal-time.js";
 type Message = { role: "user" | "assistant"; content: string; tools?: any[] };
 const cities = ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Chennai", "Pune"];
 const defaults = {
@@ -57,6 +58,8 @@ function App() {
   const [error, setError] = useState("");
   const [profileOpen, setProfileOpen] = useState(false);
   const [mode, setMode] = useState("");
+  const [voiceLanguage, setVoiceLanguage] = useState("en-IN");
+  const [listening, setListening] = useState(false);
   const [copied, setCopied] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   const api = async (url: string, body?: any, method = "POST") => {
@@ -266,7 +269,8 @@ function App() {
   const speak = (text: string) => {
     if ("speechSynthesis" in window) {
       const msg = new SpeechSynthesisUtterance(text);
-      msg.lang = "en-IN";
+      msg.lang = /[\u0900-\u097f]/.test(text) ? "hi-IN" : voiceLanguage;
+      speechSynthesis.cancel();
       speechSynthesis.speak(msg);
     }
   };
@@ -279,7 +283,9 @@ function App() {
       return;
     }
     const r = new Recognition();
-    r.lang = "en-IN";
+    r.lang = voiceLanguage;
+    r.onstart = () => setListening(true);
+    r.onend = () => setListening(false);
     r.onresult = (e: any) => setInput(e.results[0][0].transcript);
     r.onerror = () => setError("Could not recognize speech. Try again.");
     r.start();
@@ -623,8 +629,8 @@ function App() {
                     ],
                     [
                       "🥗",
-                      "A light vegetarian lunch",
-                      "Find a light vegetarian lunch",
+                      "A light vegetarian " + localMealTime(),
+                      "Find a light vegetarian " + localMealTime(),
                     ],
                     ["🍛", "Biryani for two", "Chicken biryani for two"],
                     ["🍮", "A sweet little treat", "A dessert under 150"],
@@ -668,6 +674,51 @@ function App() {
                   ))}
                   {m.content ||
                     (busy && i === messages.length - 1 ? "Thinking…" : "")}
+                  {m.tools
+                    ?.filter(
+                      (t) =>
+                        t.name === "place_order" &&
+                        t.result?.ok &&
+                        t.result.data?.order_id,
+                    )
+                    .map((t) => {
+                      const order =
+                        orders.find(
+                          (o) => o.order_id === t.result.data.order_id,
+                        ) ?? t.result.data;
+                      const stages = [
+                        "PLACED",
+                        "ACCEPTED",
+                        "PREPARING",
+                        "OUT_FOR_DELIVERY",
+                        "DELIVERED",
+                      ];
+                      const active = stages.indexOf(order.status);
+                      return (
+                        <div className="inlineTracking" key={order.order_id}>
+                          <strong>Live order tracking</strong>
+                          <small aria-live="polite">
+                            {order.status.replaceAll("_", " ").toLowerCase()}
+                          </small>
+                          {order.status !== "CANCELLED" && (
+                            <ol>
+                              {stages.map((stage, index) => (
+                                <li
+                                  className={index <= active ? "reached" : ""}
+                                  key={stage}
+                                >
+                                  <span aria-hidden="true" />
+                                  {stage.replaceAll("_", " ").toLowerCase()}
+                                </li>
+                              ))}
+                            </ol>
+                          )}
+                          <p>
+                            Order {order.order_id.slice(0, 8)} · ₹{order.total}
+                          </p>
+                        </div>
+                      );
+                    })}
                   {m.role === "assistant" &&
                     i === messages.length - 1 &&
                     !busy &&
@@ -730,11 +781,22 @@ function App() {
               <button
                 type="button"
                 className="icon"
-                title="Voice input"
+                title={listening ? "Listening…" : "Voice input"}
+                aria-label="Voice input"
+                disabled={listening || busy}
                 onClick={mic}
               >
                 <Mic size={21} />
               </button>
+              <select
+                className="voiceLanguage"
+                aria-label="Voice language"
+                value={voiceLanguage}
+                onChange={(e) => setVoiceLanguage(e.target.value)}
+              >
+                <option value="en-IN">EN</option>
+                <option value="hi-IN">HI</option>
+              </select>
               <input
                 value={input}
                 onChange={(e) => setInput(e.target.value)}

@@ -20,9 +20,10 @@ One Node.js process serves the React frontend, Express API, MCP HTTP transport a
 
 | Entity | Purpose |
 | --- | --- |
-| users | Account, password hash, profile, active cart, revision and current order budget |
+| users | Account, password hash, profile, active cart, revision, approved budget and stricter order cap |
 | sessions | Hashed opaque bearer tokens, owner and expiration |
 | restaurants, dishes | Seeded catalogue with original IDs |
+| budget_approvals | Expiring, one-time approval quote bound to user, cart revision, proposed cart hash and total |
 | confirmations | Random ID, owner, cart revision, total, expiration, stage and consumption |
 | orders | Owner, immutable price and dish snapshots, address, timestamp and cancellation |
 | group_invites | Hashed expiring share code plus owner and revocation state |
@@ -39,7 +40,7 @@ User identity comes from the bearer token on each HTTP or MCP request. Tool argu
 
 Filtering uses the catalogue's dish-level dietary and allergen metadata. Jain requires vegetarian and Jain-friendly, vegetarian permits only veg, eggetarian permits veg and egg, and nonveg permits all types. Mutations and checkout validate on the server even when a client bypasses search.
 
-The default profile budget caps the cart unless the client communicates explicit approval of an order-specific budget. Genie keeps request-level max total and additional dietary constraints across chat turns and checks those before mutating or previewing the cart. An order total is calculated from authoritative prices and quantities.
+The default profile budget caps the cart. A proposed over-budget mutation first returns an expiring server-generated quote without changing the cart. After explicit approval, retry the identical proposal with the one-time approval ID and exact total. The transaction verifies owner, cart revision, proposed cart hash, amount, expiry and consumption. A stricter request maximum persists on the active cart, including shared-cart edits and checkout. Genie keeps request-level max total and additional dietary constraints across chat turns and checks those before mutating or previewing the cart. An order total is calculated from authoritative prices and quantities.
 
 City, frozen availability flag and ETA are computed from the dataset. ETA is preparation time plus distance divided by 25 km/h. Multiple dish ETAs use the maximum estimate; this is a simplified simulated delivery model.
 
@@ -76,11 +77,11 @@ External MCP clients are instructed to obtain user consent; the server verifies 
 
 ## Streaming and agent decisions
 
-Genie passes the available MCP tool schemas to Gemini and streams model text and actual tool events to the browser. The chat controller asks a focused question for clearly vague requests. Explicit quantity edits and milder substitutions resolve the current item and invoke MCP cart mutations directly, with a fresh validated preview after a successful edit. The offline mode uses explicit command patterns for basic food selection, questions, quantities, replacements and checkout. It has a visible UI label. If a provider call fails before cart changes, Genie can use this basic ordering path with an explicit fallback message. If an interrupted model run has modified a cart, the controller preserves the cart and requests a fresh review before checkout.
+Genie passes the available MCP tool schemas to Gemini and streams model text and actual tool events to the browser. Search results supplied to the model are compacted to three matching dishes per restaurant while the actual MCP response remains visible in the trace. The chat controller asks a focused question for clearly vague requests. Explicit quantity edits and milder substitutions resolve the current item and invoke MCP cart mutations directly, with a fresh validated preview after a successful edit. The offline mode uses explicit command patterns for basic food selection, questions, quantities, replacements and checkout. It has a visible UI label. If a provider call fails before cart changes, Genie can use this basic ordering path with an explicit fallback message. If an interrupted model run has modified a cart, the controller preserves the cart and requests a fresh review before checkout.
 
-The web client streams the current order and cart state every three seconds. Order status is derived from the elapsed time since a persisted placement timestamp, so process restarts do not pause delivery progress. No real money is charged.
+The web client receives order and cart updates over SSE every three seconds and displays a live status timeline within the chat as well as the Orders panel. Order status is derived from the elapsed time since a persisted placement timestamp, so process restarts do not pause delivery progress. No real money is charged.
 
-Voice input and speech playback use browser capabilities; support depends on the browser. Gemini can respond in the language used by the customer. Order history provides basic preference memory. Group ordering uses expiring invites, server-side validation and the normal checkout flow.
+Voice input and speech playback use browser capabilities with English and Hindi language options; support depends on browser and microphone permissions. Browser automation verifies the control wiring using simulated speech events. Gemini can respond in the language used by the customer. Order history provides basic preference memory. Group ordering uses expiring invites, server-side validation and the normal checkout flow.
 
 ## Files
 

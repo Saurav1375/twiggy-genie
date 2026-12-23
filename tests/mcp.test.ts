@@ -84,15 +84,27 @@ describe("remote MCP contract", () => {
     ).toBe("CANCELLED");
   });
   it("requires two confirmations above 2000", async () => {
-    expect(
-      (
-        await call("add_to_cart", {
-          dish_id: "D0001",
-          quantity: 7,
-          approved_budget: 2500,
-        })
-      ).ok,
-    ).toBe(true);
+    const quote = await call("add_to_cart", {
+      dish_id: "D0001",
+      quantity: 7,
+      approved_budget: 2500,
+    });
+    expect(quote.error.code).toBe("BUDGET_EXCEEDED");
+    expect((await call("view_cart")).data.items).toHaveLength(0);
+    const approval = {
+      dish_id: "D0001",
+      quantity: 7,
+      approved_budget: quote.error.details.total,
+      budget_approval_id: quote.error.details.budget_approval_id,
+    };
+    expect((await call("add_to_cart", approval, other)).error.code).toBe(
+      "INVALID_BUDGET_APPROVAL",
+    );
+    expect((await call("add_to_cart", { ...approval, quantity: 8 })).ok).toBe(
+      false,
+    );
+    expect((await call("add_to_cart", approval)).ok).toBe(true);
+    expect((await call("add_to_cart", approval)).ok).toBe(false);
     const p = (await call("preview_order")).data;
     const first = await call("place_order", {
       confirmation_id: p.confirmation_id,
@@ -271,5 +283,137 @@ describe("verified chat cart edits", () => {
     expect(
       await (await fetch(base + "/api/orders", { headers })).json(),
     ).toHaveLength(0);
+  });
+});
+
+describe("persistent order constraints", () => {
+  it("retains a stricter cap across MCP and shared-cart mutations", async () => {
+    const t = await token({ budget: 1000 });
+    const c = await connectMcp(t, base);
+    const first = await call(
+      "add_to_cart",
+      { dish_id: "D0001", quantity: 1, max_order_total: 400 },
+      c,
+    );
+    expect(first.ok).toBe(true);
+    expect(first.data.budget).toBe(400);
+    const next = await call(
+      "add_to_cart",
+      { dish_id: "D0001", quantity: 1, approved_budget: 800 },
+      c,
+    );
+    expect(next.error.code).toBe("BUDGET_EXCEEDED");
+    expect(next.error.details.budget_approval_id).toBeUndefined();
+    expect((await call("view_cart", {}, c)).data.total).toBe(343);
+    const invitation = await (
+      await fetch(base + "/api/groups", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + t,
+          "Content-Type": "application/json",
+        },
+        body: "{}",
+      })
+    ).json();
+    const guest = await token();
+    const denied = await fetch(
+      base + "/api/groups/" + invitation.code + "/add",
+      {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + guest,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ dish_id: "D0001", quantity: 1 }),
+      },
+    );
+    expect(denied.status).toBe(400);
+    expect((await denied.json()).code).toBe("BUDGET_EXCEEDED");
+    const preview = await call("preview_order", {}, c);
+    expect(preview.data.budget).toBe(400);
+    await call("update_cart", { dish_id: "D0001", quantity: 0 }, c);
+    expect((await call("view_cart", {}, c)).data.budget).toBe(1000);
+    await c.close();
+  });
+  it("rejects a budget quote after an intervening cart change", async () => {
+    const c = await connectMcp(await token({ budget: 500 }), base);
+    const quote = await call(
+      "add_to_cart",
+      { dish_id: "D0001", quantity: 2 },
+      c,
+    );
+    expect(quote.error.code).toBe("BUDGET_EXCEEDED");
+    expect(
+      (await call("add_to_cart", { dish_id: "D0001", quantity: 1 }, c)).ok,
+    ).toBe(true);
+    const stale = await call(
+      "update_cart",
+      {
+        dish_id: "D0001",
+        quantity: 2,
+        approved_budget: quote.error.details.total,
+        budget_approval_id: quote.error.details.budget_approval_id,
+      },
+      c,
+    );
+    expect(stale.error.code).toBe("INVALID_BUDGET_APPROVAL");
+    await c.close();
+  });
+});
+
+describe("separate user consent for high-value chat orders", () => {
+  it("requires budget approval and two checkout replies before placing a bulk order", async () => {
+    const t = await token({ budget: 500, allergens: ["peanuts"] });
+    const headers = {
+      Authorization: "Bearer " + t,
+      "Content-Type": "application/json",
+    };
+    const profile = await (
+      await fetch(base + "/api/profile", { headers })
+    ).json();
+    expect(profile.allergens).toEqual(["peanut"]);
+    const first = await fetch(base + "/api/cart/items", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ dish_id: "D0001", quantity: 1 }),
+    });
+    expect(first.ok).toBe(true);
+    const messages: Array<{ role: string; content: string }> = [];
+    async function turn(text: string) {
+      messages.push({ role: "user", content: text });
+      const response = await fetch(base + "/api/chat", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ messages }),
+      });
+      const events = (await response.text())
+        .split("\n\n")
+        .filter(Boolean)
+        .map((chunk) => {
+          const [event, data] = chunk.split("\n");
+          return { event, data: JSON.parse(data.slice(6)) };
+        });
+      const reply = events
+        .filter((e) => e.event === "event: text")
+        .map((e) => e.data.text)
+        .join("");
+      messages.push({ role: "assistant", content: reply });
+      return reply;
+    }
+    const orders = async () =>
+      await (await fetch(base + "/api/orders", { headers })).json();
+    expect(await turn("make it 7")).toMatch(/₹2401/);
+    expect(await orders()).toHaveLength(0);
+    expect(await turn("yes")).toMatch(/2401/);
+    expect(await orders()).toHaveLength(0);
+    expect(await turn("yes")).toMatch(/confirm once more/i);
+    expect(await orders()).toHaveLength(0);
+    expect(await turn("yes")).toMatch(/Order placed/);
+    const placed = await orders();
+    expect(placed).toHaveLength(1);
+    expect(placed[0].total).toBe(2401);
+    expect(
+      (await fetch(base + "/api/orders/" + placed[0].order_id, { headers })).ok,
+    ).toBe(true);
   });
 });

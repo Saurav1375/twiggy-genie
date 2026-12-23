@@ -808,3 +808,61 @@ aside {
     font-size: 30px;
   }
 }
+.inlineTracking {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  background: #fff8f0;
+  border-radius: 12px;
+}
+.inlineTracking small {
+  display: block;
+  text-transform: capitalize;
+  color: var(--orange);
+  font-weight: 700;
+  margin: 4px 0 10px;
+}
+.inlineTracking ol {
+  padding: 0;
+  display: flex;
+  gap: 5px;
+  list-style: none;
+  justify-content: space-between;
+  white-space: normal;
+}
+.inlineTracking li {
+  flex: 1;
+  text-transform: capitalize;
+  text-align: center;
+  font-size: 10px;
+  line-height: 1.3;
+  color: var(--muted);
+}
+.inlineTracking li span {
+  display: block;
+  margin: 0 auto 5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #e1d4c7;
+}
+.inlineTracking li.reached {
+  color: #405f3b;
+  font-weight: 600;
+}
+.inlineTracking li.reached span {
+  background: #6e9c5d;
+}
+.inlineTracking p {
+  margin: 10px 0 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+.voiceLanguage {
+  font-size: 12px;
+  padding: 6px;
+  border: 0;
+  color: var(--muted);
+  background: #faf6ef;
+  flex-shrink: 0;
+}

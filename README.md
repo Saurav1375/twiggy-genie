@@ -74,9 +74,9 @@ Successful results contain `structuredContent: {ok: true, data: ...}`. Domain er
 | --- | --- |
 | search_restaurants | Optional query, cuisine, city, veg, diet, max_price, min_rating, max_eta, min_spice, max_spice, exclude_allergens, limit |
 | get_menu | restaurant_id |
-| add_to_cart | dish_id, quantity (default 1), optional approved_budget and max_order_total |
+| add_to_cart | dish_id, quantity (default 1), optional approved_budget, budget_approval_id and max_order_total |
 | view_cart | Empty object |
-| update_cart | dish_id, quantity (0 removes), optional replace_dish_id, approved_budget, max_order_total |
+| update_cart | dish_id, quantity (0 removes), optional replace_dish_id, approved_budget, budget_approval_id, max_order_total |
 | preview_order | Empty object |
 | place_order | confirmation_id |
 | track_order | order_id |
@@ -86,7 +86,7 @@ Successful results contain `structuredContent: {ok: true, data: ...}`. Domain er
 
 Order flow: search → add → preview → ask user → place. For an order above ₹2,000, the first place call consumes the initial confirmation and returns `ADDITIONAL_CONFIRMATION_REQUIRED` with a fresh ID. Ask the user for a second explicit confirmation before calling place again.
 
-The `approved_budget` argument communicates explicit user approval of a higher current-order budget. `max_order_total` can enforce a stricter maximum. The default profile budget applies unless a higher budget is explicitly approved.
+The default profile budget applies to every mutation and checkout. When a safe proposed cart exceeds it, the server returns `BUDGET_EXCEEDED` with the exact total and a five-minute `budget_approval_id`; the cart is unchanged. Present the quote to the user, wait for explicit approval, and retry the same add/update with the quoted `approved_budget` and `budget_approval_id`. The ID is bound to the user, cart revision, proposed items and price, and is consumed atomically. A stricter `max_order_total` persists for the active cart and applies to shared-cart edits and checkout. Clearing the cart resets the order-specific limits.
 
 ## Commerce API
 
@@ -96,7 +96,8 @@ Authenticated endpoints:
 
 - `GET /api/profile`, `PUT /api/profile`, `POST /api/logout`
 - `GET /api/restaurants`, `GET /api/restaurants/:id/menu`
-- `GET /api/cart`, `GET /api/orders`, `GET /api/orders/stream`
+- `GET /api/cart`, `POST /api/cart/items`, `PATCH /api/cart/items/:id`, `DELETE /api/cart/items/:id`
+- `GET /api/orders`, `POST /api/orders/preview`, `POST /api/orders`, `GET /api/orders/:id`, `POST /api/orders/:id/cancel`, `GET /api/orders/stream`
 - `POST /api/tools/:name` with the same arguments as MCP
 - `POST /api/chat` with `{messages: [{role, content}]}`, returning SSE
 - `POST /api/groups`, `GET /api/groups/:code`, `POST /api/groups/:code/add`
@@ -135,7 +136,7 @@ The [full report](eval-results.json) records the 40-intent Gemini run against th
 
 Gemini cost is the paid-tier equivalent using $0.30 per million input tokens and $2.50 per million output tokens ([Google's pricing](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.5-flash-lite)). The free tier has no token charge within its quota. The script measures wall-clock response and checkout time and does not include the configured interval between intents.
 
-Eleven integration and commerce tests passed locally, including a new chat-edit regression. The remote MCP contract tests passed on Render. The Chromium browser checkout passed in both offline and live Gemini modes. GitHub Actions verifies the TypeScript build and integration tests. The live Gemini baseline independently verified checkout through the actual remote tool transport.
+Eighteen integration and commerce tests passed locally, including catalogue-wide diet/ETA checks, all seven allergen categories, budget approval expiry and replay, group-cart caps, and distinct high-value chat consent. The remote MCP contract tests passed on Render. The Chromium browser checkout passed in both offline and live Gemini modes. Additional browser tests verify cross-account group ordering, in-chat delivery progression, and voice-control wiring with simulated browser speech APIs. GitHub Actions verifies the TypeScript build and integration tests. The live Gemini baseline independently verified checkout through the actual remote tool transport.
 
 To reproduce the live run:
 

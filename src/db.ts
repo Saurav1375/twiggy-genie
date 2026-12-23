@@ -12,6 +12,13 @@ CREATE TABLE IF NOT EXISTS users (
  id text PRIMARY KEY, email text UNIQUE, password text, profile jsonb NOT NULL,
  cart jsonb NOT NULL DEFAULT '[]', revision integer NOT NULL DEFAULT 0, budget_override integer
 );
+ALTER TABLE users ADD COLUMN IF NOT EXISTS order_budget_cap integer;
+CREATE TABLE IF NOT EXISTS budget_approvals (
+ id text PRIMARY KEY, user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ revision integer NOT NULL, cart_hash text NOT NULL, total integer NOT NULL,
+ expires_at timestamptz NOT NULL, used boolean NOT NULL DEFAULT false
+);
+CREATE INDEX IF NOT EXISTS budget_approvals_owner ON budget_approvals(user_id);
 CREATE TABLE IF NOT EXISTS sessions (
  token_hash text PRIMARY KEY, user_id text REFERENCES users(id) ON DELETE CASCADE, expires_at timestamptz NOT NULL
 );

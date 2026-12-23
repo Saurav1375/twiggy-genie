@@ -2,10 +2,11 @@ import {
   randomBytes,
   randomUUID,
   createHash,
-  scryptSync,
+  scrypt,
   timingSafeEqual,
 } from "node:crypto";
 import { z } from "zod";
+import { promisify } from "node:util";
 import {
   db,
   transaction,
@@ -32,6 +33,31 @@ const allergenNames = [
   "soy",
   "tree_nut",
 ] as const;
+const allergenAliases: Record<string, (typeof allergenNames)[number]> = {
+  peanuts: "peanut",
+  "tree nuts": "tree_nut",
+  "tree-nuts": "tree_nut",
+  tree_nuts: "tree_nut",
+  "tree nut": "tree_nut",
+  eggs: "egg",
+  milk: "dairy",
+  lactose: "dairy",
+  wheat: "gluten",
+  soya: "soy",
+  soybean: "soy",
+  prawns: "shellfish",
+  shrimp: "shellfish",
+};
+function normalizeAllergens(value: unknown): unknown {
+  if (!Array.isArray(value)) return value;
+  const labels = value.flatMap((item) => {
+    if (typeof item !== "string") return [item];
+    const normalized = item.trim().toLowerCase();
+    if (normalized === "nuts") return ["peanut", "tree_nut"];
+    return [allergenAliases[normalized] ?? normalized];
+  });
+  return [...new Set(labels)];
+}
 export const profileSchema = z.object({
   diet: z.enum(["veg", "jain", "eggetarian", "nonveg"]),
   allergens: z.array(z.enum(allergenNames)).default([]),
@@ -44,6 +70,16 @@ export const profileSchema = z.object({
   lng: z.number().min(-180).max(180).optional(),
 });
 export type Profile = z.infer<typeof profileSchema>;
+export function parseProfile(value: unknown): Profile {
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    const profile = value as Record<string, unknown>;
+    return profileSchema.parse({
+      ...profile,
+      allergens: normalizeAllergens(profile.allergens),
+    });
+  }
+  return profileSchema.parse(value);
+}
 type Item = { dish_id: string; quantity: number };
 type User = {
   id: string;
@@ -51,6 +87,7 @@ type User = {
   cart: Item[];
   revision: number;
   budget_override: number | null;
+  order_budget_cap: number | null;
 };
 export class CommerceError extends Error {
   constructor(
@@ -68,14 +105,19 @@ const fail = (
 ): never => {
   throw new CommerceError(code, message, details);
 };
-export function passwordHash(password: string) {
+const derivePassword = promisify(scrypt);
+export async function passwordHash(password: string) {
   const salt = randomBytes(16).toString("hex");
-  return salt + ":" + scryptSync(password, salt, 64).toString("hex");
+  return (
+    salt +
+    ":" +
+    ((await derivePassword(password, salt, 64)) as Buffer).toString("hex")
+  );
 }
-export function verifyPassword(password: string, hash: string) {
+export async function verifyPassword(password: string, hash: string) {
   const [salt, key] = hash.split(":");
   return timingSafeEqual(
-    scryptSync(password, salt, 64),
+    (await derivePassword(password, salt, 64)) as Buffer,
     Buffer.from(key, "hex"),
   );
 }
@@ -101,7 +143,7 @@ export async function createUser(
       [
         id,
         email ?? null,
-        password ? passwordHash(password) : null,
+        password ? await passwordHash(password) : null,
         JSON.stringify(profile),
       ],
     );
@@ -130,7 +172,7 @@ export async function user(id: string, tx = db, lock = false): Promise<User> {
 }
 export async function changeProfile(id: string, profile: Profile) {
   await db.query(
-    "UPDATE users SET profile=$2, revision=revision+1, budget_override=NULL, cart='[]' WHERE id=$1",
+    "UPDATE users SET profile=$2, revision=revision+1, budget_override=NULL, order_budget_cap=NULL, cart='[]' WHERE id=$1",
     [id, JSON.stringify(profile)],
   );
   return profile;
@@ -163,11 +205,33 @@ export function safe(d: Row, p: Profile) {
   );
 }
 function publicRestaurant(r: Row) {
-  const { description, ...fields } = r;
-  return fields;
+  return {
+    id: r.id,
+    name: r.name,
+    city: r.city,
+    cuisine: r.cuisine,
+    rating: r.rating,
+    is_open: r.is_open,
+    lat: r.lat,
+    lng: r.lng,
+    open_hours: r.open_hours,
+    price_band: r.price_band,
+  };
 }
 function dishView(d: Row, p: Profile): Row {
-  return { ...d, eta_minutes: eta(d, p) };
+  return {
+    id: d.id,
+    restaurant_id: d.restaurant_id,
+    name: d.name,
+    veg_type: d.veg_type,
+    jain_friendly: d.jain_friendly,
+    spice_level: d.spice_level,
+    allergens: d.allergens,
+    price: d.price,
+    prep_minutes: d.prep_minutes,
+    rating: d.rating,
+    eta_minutes: eta(d, p),
+  };
 }
 export const searchSchema = z.object({
   query: z.string().optional(),
@@ -186,6 +250,9 @@ export const searchSchema = z.object({
 export async function search(id: string, f: z.infer<typeof searchSchema>) {
   const p = (await user(id)).profile;
   const q = f.query?.toLowerCase().trim();
+  const excluded = z
+    .array(z.enum(allergenNames))
+    .parse(normalizeAllergens(f.exclude_allergens ?? []));
   const matches = restaurants
     .filter(
       (r) =>
@@ -212,7 +279,7 @@ export async function search(id: string, f: z.infer<typeof searchSchema>) {
             (!f.max_eta || eta(d, p) <= f.max_eta) &&
             (f.min_spice === undefined || d.spice_level >= f.min_spice) &&
             (f.max_spice === undefined || d.spice_level <= f.max_spice) &&
-            !(f.exclude_allergens ?? []).some((a) => d.allergens.includes(a)),
+            !excluded.some((a) => d.allergens.includes(a)),
         )
         .sort((a, b) => b.rating - a.rating || a.price - b.price)
         .map((d) => dishView(d, p));
@@ -238,6 +305,21 @@ export async function menu(id: string, restaurantId: string) {
       .map((d) => dishView(d, p)),
   };
 }
+function effectiveBudget(u: User) {
+  return Math.min(
+    u.budget_override ?? u.profile.budget,
+    u.order_budget_cap ?? Infinity,
+  );
+}
+function cartSignature(items: Item[]) {
+  return createHash("sha256")
+    .update(
+      JSON.stringify(
+        [...items].sort((a, b) => a.dish_id.localeCompare(b.dish_id)),
+      ),
+    )
+    .digest("hex");
+}
 function cartView(u: User, items = u.cart) {
   const lines: Row[] = items.map((i) => {
     const d = dishById.get(i.dish_id)!;
@@ -252,7 +334,7 @@ function cartView(u: User, items = u.cart) {
     items: lines,
     total: lines.reduce((n, i) => n + i.subtotal, 0),
     eta_minutes: Math.max(0, ...lines.map((i) => i.eta_minutes)),
-    budget: u.budget_override ?? u.profile.budget,
+    budget: effectiveBudget(u),
     revision: u.revision,
   };
 }
@@ -288,34 +370,98 @@ export async function editCart(
   budgetOverride?: number,
   replaceId?: string,
   maxOrderTotal?: number,
+  approvalId?: string,
 ) {
-  return transaction(async (tx) => {
+  const result = await transaction(async (tx) => {
     const u = await user(id, tx, true);
     const existing = u.cart.find((i) => i.dish_id === dishId)?.quantity ?? 0;
-    const amount = mode === "add" ? existing + quantity : quantity;
-    if (amount > 100) return fail("QUANTITY", "Maximum quantity is 100");
+    if (!dishById.has(dishId)) return fail("NOT_FOUND", "Dish not found");
+    if (replaceId && !u.cart.some((i) => i.dish_id === replaceId))
+      return fail("NOT_FOUND", "Dish to replace is not in the cart");
+    const amount =
+      mode === "add" || (replaceId && replaceId !== dishId)
+        ? existing + quantity
+        : quantity;
+    if (!Number.isInteger(amount) || amount < 0 || amount > 100)
+      return fail("QUANTITY", "Quantity must be between 0 and 100");
     const items = u.cart.filter(
       (i) => i.dish_id !== dishId && i.dish_id !== replaceId,
     );
     if (amount) items.push({ dish_id: dishId, quantity: amount });
-    const budget = budgetOverride ?? u.budget_override ?? u.profile.budget;
-    const view = validateCart(
-      u,
-      items,
-      Math.min(budget, maxOrderTotal ?? budget),
+    const cap = Math.min(
+      u.order_budget_cap ?? Infinity,
+      maxOrderTotal ?? Infinity,
     );
+    const view = validateCart(u, items, Number.MAX_SAFE_INTEGER);
+    if (view.total > cap)
+      return fail(
+        "BUDGET_EXCEEDED",
+        "The cart exceeds the maximum requested order total",
+        { total: view.total, budget: cap },
+      );
+    let budget = u.budget_override ?? u.profile.budget;
+    if (view.total > budget) {
+      const hash = cartSignature(items);
+      if (approvalId) {
+        const {
+          rows: [approval],
+        } = await tx.query(
+          "SELECT * FROM budget_approvals WHERE id=$1 AND user_id=$2 AND revision=$3 AND cart_hash=$4 AND total=$5 AND expires_at>now() AND used=false FOR UPDATE",
+          [approvalId, id, u.revision, hash, view.total],
+        );
+        if (!approval || budgetOverride !== view.total)
+          return fail(
+            "INVALID_BUDGET_APPROVAL",
+            "Request a new budget quote and obtain user approval",
+          );
+        await tx.query("UPDATE budget_approvals SET used=true WHERE id=$1", [
+          approvalId,
+        ]);
+        budget = view.total;
+      } else {
+        const budget_approval_id = randomBytes(24).toString("base64url");
+        await tx.query(
+          "INSERT INTO budget_approvals(id,user_id,revision,cart_hash,total,expires_at) VALUES($1,$2,$3,$4,$5,now()+interval '5 minutes')",
+          [budget_approval_id, id, u.revision, hash, view.total],
+        );
+        return new CommerceError(
+          "BUDGET_EXCEEDED",
+          "Ask the user to approve the exact quoted total, then retry with budget_approval_id and approved_budget",
+          {
+            total: view.total,
+            budget,
+            budget_approval_id,
+            expires_in_seconds: 300,
+          },
+        );
+      }
+    } else if (approvalId) {
+      return fail(
+        "INVALID_BUDGET_APPROVAL",
+        "This budget approval is no longer required or valid",
+      );
+    }
+    const nextOverride =
+      items.length && budget > u.profile.budget ? budget : null;
+    const nextCap = items.length && Number.isFinite(cap) ? cap : null;
     await tx.query(
-      "UPDATE users SET cart=$2,revision=revision+1,budget_override=$3 WHERE id=$1",
-      [id, JSON.stringify(items), budgetOverride ?? u.budget_override],
+      "UPDATE users SET cart=$2,revision=revision+1,budget_override=$3,order_budget_cap=$4 WHERE id=$1",
+      [id, JSON.stringify(items), nextOverride, nextCap],
     );
-    return { ...view, budget, revision: u.revision + 1 };
+    return {
+      ...view,
+      budget: Math.min(nextOverride ?? u.profile.budget, nextCap ?? Infinity),
+      revision: u.revision + 1,
+    };
   });
+  if (result instanceof CommerceError) throw result;
+  return result;
 }
 export async function preview(id: string) {
   return transaction(async (tx) => {
     const u = await user(id, tx, true);
     if (!u.cart.length) return fail("EMPTY_CART", "Cart is empty");
-    const view = validateCart(u, u.cart, u.budget_override ?? u.profile.budget);
+    const view = validateCart(u, u.cart, effectiveBudget(u));
     const confirmation_id = randomBytes(24).toString("base64url");
     await tx.query(
       "INSERT INTO confirmations(id,user_id,revision,total,expires_at,stage) VALUES ($1,$2,$3,$4,now()+interval '5 minutes',1)",
@@ -340,7 +486,7 @@ export async function place(id: string, confirmationId: string) {
     );
     if (!c || c.revision !== u.revision || !u.cart.length)
       return fail("INVALID_CONFIRMATION", "Request a fresh order preview");
-    const view = validateCart(u, u.cart, u.budget_override ?? u.profile.budget);
+    const view = validateCart(u, u.cart, effectiveBudget(u));
     if (view.total !== c.total)
       return fail("INVALID_CONFIRMATION", "Cart price changed");
     await tx.query("UPDATE confirmations SET used=true WHERE id=$1", [
@@ -365,7 +511,7 @@ export async function place(id: string, confirmationId: string) {
       JSON.stringify({ ...view, address: u.profile.address }),
     ]);
     await tx.query(
-      "UPDATE users SET cart='[]',revision=revision+1,budget_override=NULL WHERE id=$1",
+      "UPDATE users SET cart='[]',revision=revision+1,budget_override=NULL,order_budget_cap=NULL WHERE id=$1",
       [id],
     );
     await tx.query("UPDATE group_invites SET revoked=true WHERE owner_id=$1", [
@@ -467,7 +613,7 @@ export async function groupView(id: string, code: string, query?: string) {
     searchSchema.parse({
       query,
       limit: 40,
-      max_price: owner.budget_override ?? owner.profile.budget,
+      max_price: effectiveBudget(owner),
     }),
   );
   const available = found.restaurants.flatMap((r) =>
@@ -517,11 +663,7 @@ export async function groupAdd(
       ...owner.cart.filter((i) => i.dish_id !== dishId),
       { dish_id: dishId, quantity: amount },
     ];
-    const view = validateCart(
-      owner,
-      items,
-      owner.budget_override ?? owner.profile.budget,
-    );
+    const view = validateCart(owner, items, effectiveBudget(owner));
     await tx.query("UPDATE users SET cart=$2,revision=revision+1 WHERE id=$1", [
       ownerId,
       JSON.stringify(items),

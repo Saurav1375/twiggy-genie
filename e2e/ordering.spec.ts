@@ -15,6 +15,17 @@ test("demo user orders through chat and sees live status", async ({ page }) => {
   await expect(page.getByText("Order preview", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Confirm order" }).click();
   await expect(page.getByText(/Order placed!/)).toBeVisible();
+  await expect(
+    page.getByText("Live order tracking", { exact: true }),
+  ).toBeVisible();
+  await expect(page.locator(".inlineTracking small")).toHaveText(
+    /accepted|preparing|out for delivery|delivered/i,
+    { timeout: 22000 },
+  );
   await page.getByRole("button", { name: "Orders", exact: true }).click();
-  await expect(page.getByText("PLACED", { exact: true })).toBeVisible();
+  await expect(
+    page
+      .locator("aside")
+      .getByText(/^(ACCEPTED|PREPARING|OUT FOR DELIVERY|DELIVERED)$/),
+  ).toBeVisible();
 });
