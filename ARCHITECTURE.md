@@ -27,7 +27,7 @@ One Node.js process serves the React frontend, Express API, MCP HTTP transport a
 | orders | Owner, immutable price and dish snapshots, address, timestamp and cancellation |
 | group_invites | Hashed expiring share code plus owner and revocation state |
 
-Catalogue JSON is immutable within a deployment and loaded into memory for fast filtering. The same original data is upserted to PostgreSQL at startup. Parameterized SQL and transaction helpers provide persistence. Cart items are stored as JSON in the user row because there is one active cart per user and locking that row makes checkout and edit concurrency simple.
+Catalogue JSON is immutable within a deployment and loaded into memory for fast filtering. The same original data is upserted to PostgreSQL with two bulk queries at startup. Schema initialization uses the unpooled connection when supplied. Parameterized SQL and transaction helpers provide persistence. Cart items are stored as JSON in the user row because there is one active cart per user and locking that row makes checkout and edit concurrency simple.
 
 ## Authentication and isolation
 
@@ -76,7 +76,7 @@ External MCP clients are instructed to obtain user consent; the server verifies 
 
 ## Streaming and agent decisions
 
-Genie passes the available MCP tool schemas to Gemini and streams model text and actual tool events to the browser. Ambiguous requests should ask for one focused clarification. The offline mode uses explicit command patterns for basic food selection, questions, quantities, replacements and checkout. It is deliberately limited, with a visible UI label.
+Genie passes the available MCP tool schemas to Gemini and streams model text and actual tool events to the browser. The chat controller asks a focused question for clearly vague requests. Explicit quantity edits and milder substitutions resolve the current item and invoke MCP cart mutations directly, with a fresh validated preview after a successful edit. The offline mode uses explicit command patterns for basic food selection, questions, quantities, replacements and checkout. It has a visible UI label. If a provider call fails before cart changes, Genie can use this basic ordering path with an explicit fallback message. If an interrupted model run has modified a cart, the controller preserves the cart and requests a fresh review before checkout.
 
 The web client streams the current order and cart state every three seconds. Order status is derived from the elapsed time since a persisted placement timestamp, so process restarts do not pause delivery progress. No real money is charged.
 
@@ -94,4 +94,4 @@ Voice input and speech playback use browser capabilities; support depends on the
 
 ## Known limitations
 
-Live hosted PostgreSQL and the Gemini provider require credentials and must be verified after deployment. Local measurements use the offline mode. The demo assumes one user address coordinate pair, a static availability snapshot and a simplified multi-restaurant ETA. A production integration would require geocoding, merchant hours, per-restaurant fulfillment and payment handling.
+The live service uses Render in Singapore, hosted Neon PostgreSQL, and Gemini 3.5 Flash-Lite. Both the remote MCP integration and Gemini browser checkout have been verified. Free Render compute can sleep after inactivity. The demo assumes one user address coordinate pair, a static availability snapshot and a simplified multi-restaurant ETA. A production integration would require geocoding, merchant hours, per-restaurant fulfillment and payment handling.

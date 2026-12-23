@@ -135,7 +135,7 @@ The [full report](eval-results.json) records the 40-intent Gemini run against th
 
 Gemini cost is the paid-tier equivalent using $0.30 per million input tokens and $2.50 per million output tokens ([Google's pricing](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.5-flash-lite)). The free tier has no token charge within its quota. The script measures wall-clock response and checkout time and does not include the configured interval between intents.
 
-Ten integration and commerce tests passed locally. All seven remote MCP integration tests and the Chromium browser checkout test passed on Render in offline mode. GitHub Actions verifies the TypeScript build and integration tests. The live Gemini baseline independently verified checkout through the actual remote tool transport.
+Eleven integration and commerce tests passed locally, including a new chat-edit regression. The remote MCP contract tests passed on Render. The Chromium browser checkout passed in both offline and live Gemini modes. GitHub Actions verifies the TypeScript build and integration tests. The live Gemini baseline independently verified checkout through the actual remote tool transport.
 
 To reproduce the live run:
 
@@ -147,12 +147,17 @@ TWIGGY_BASE_URL=https://twiggy-genie-9q56.onrender.com \
 
 Use `EVAL_IDS` with comma-separated intent IDs and `EVAL_OUTPUT_FILE` to run a targeted regression without overwriting the baseline.
 
+### Targeted post-fix regression
+
+A [six-intent regression run](eval-regression-results.json) against deployed commit `e41e099` passed five of six cases, with zero observed constraint violations. Intents 4, 8, 22 and 30 changed from failing to passing. Intent 1 continued to pass. Intent 20 remained a strict task failure because no eligible dessert was found, but the fallback returned an actionable question rather than an empty response. These targeted results are separate from the full 40-intent baseline.
+
 ### Failure analysis and changes
 
 - Intent 4 asks for "something nice". The model initially selected a dish and previewed it. A code-level clarification guard now asks what the user wants before modifying the cart. It also handles an empty-cart "make it two" request.
 - Intents 8 and 22 requested chicken biryani for two. The model selected a dish priced above half the available default budget even though affordable matches existed. The revised prompt instructs the model to divide the remaining budget by quantity and search for cheaper matching dishes before asking to raise the budget.
 - Intent 30 offered several Jain, gluten-free options without creating a preview. The revised prompt encourages selecting a safe dish when the request already provides useful constraints.
 - Intent 20 returned an empty reply. The new provider-failure recovery uses the basic MCP ordering path when safe, or preserves the edited cart and requests a new review. A simulated invalid-key test produced a safe cart preview and no order before consent.
+- A live multi-turn quantity edit passed, but a model-driven milder substitution described a swap without modifying the cart. Explicit quantity edits and milder swaps now use a shared MCP-driven edit path with a fresh validated preview. The new integration regression verifies both mutations and the absence of an order before consent.
 - Intents 5, 15 and 29 request biryani in cities with no open Biryani restaurants. Intent 34 requests a nut-free dessert under ₹150 in a city without an eligible match. The agent communicates unavailability; strict task-success checks count these as failures.
 - Intent 6 names Spice House 7, while dataset R007 is Dosa Junction 7. The revised prompt requires an explicit substitution offer when a named restaurant is missing. The MCP integration test verifies raw restaurant descriptions are omitted from results.
 

@@ -1,0 +1,145 @@
+{
+  "summary": {
+    "target_url": "https://twiggy-genie-9q56.onrender.com",
+    "completed_at": "2026-12-23T08:01:43.092Z",
+    "intents": 6,
+    "passed": 5,
+    "success_rate": 0.8333333333333334,
+    "violations": 0,
+    "average_tool_calls": 5.833333333333333,
+    "average_latency_ms": 11312.166666666666,
+    "p95_latency_ms": 32130,
+    "modes": [
+      "gemini",
+      "offline-fallback"
+    ],
+    "input_tokens": 42806,
+    "output_tokens": 628,
+    "estimated_cost_usd": 0.014411799999999999,
+    "deployed_commit": "e41e099",
+    "model": "gemini-3.5-flash-lite",
+    "pricing_basis": "Paid-tier estimate for reported tokens; failed provider calls may lack usage data"
+  },
+  "report": [
+    {
+      "id": 1,
+      "success": true,
+      "violations": [],
+      "calls": 6,
+      "latency_ms": 7880,
+      "mode": "gemini",
+      "usage": {
+        "inputTokens": 8839,
+        "inputTokenDetails": {
+          "noCacheTokens": 8839,
+          "cacheReadTokens": 0
+        },
+        "outputTokens": 165,
+        "outputTokenDetails": {
+          "textTokens": 165,
+          "reasoningTokens": 0
+        },
+        "totalTokens": 9004,
+        "reasoningTokens": 0,
+        "cachedInputTokens": 0
+      },
+      "reply": "I found Mysore Masala Dosa (Regular) from Sweet Corner 85, which is spicy (level 4), vegetarian, peanut-free, costs ₹272, and arrives in 18 minutes.\n\nOrder Total: ₹272\nEstimated Delivery: 18 minutes\n\nWould you like to confirm this order?",
+      "checkout": "Order placed! Your order ID is bbb2b0e8-ce99-47eb-8174-e9fd8ea7819a. You can follow its progress in Orders."
+    },
+    {
+      "id": 4,
+      "success": true,
+      "violations": [],
+      "calls": 0,
+      "latency_ms": 529,
+      "mode": "gemini",
+      "reply": "What kind of food are you in the mood for — a spicy meal, something light, or a dessert?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 8,
+      "success": true,
+      "violations": [],
+      "calls": 5,
+      "latency_ms": 13229,
+      "mode": "gemini",
+      "usage": {
+        "inputTokens": 8613,
+        "inputTokenDetails": {
+          "noCacheTokens": 8613,
+          "cacheReadTokens": 0
+        },
+        "outputTokens": 160,
+        "outputTokenDetails": {
+          "textTokens": 160,
+          "reasoningTokens": 0
+        },
+        "totalTokens": 8773,
+        "reasoningTokens": 0,
+        "cachedInputTokens": 0
+      },
+      "reply": "I've added 2 portions of Hyderabadi Chicken Biryani from Masala Cafe 68 to your cart.\n\n**Order Preview:**\n- **Items:** 2x Hyderabadi Chicken Biryani\n- **Total:** ₹462 (Within your ₹500 budget)\n- **Estimated Delivery:** 36 minutes\n\nWould you like to confirm this order?",
+      "checkout": "Order placed! Your order ID is 2b49eb42-ebd3-4003-9180-c27bfdce0ffc. You can follow its progress in Orders."
+    },
+    {
+      "id": 20,
+      "success": false,
+      "violations": [],
+      "calls": 14,
+      "latency_ms": 32130,
+      "mode": "offline-fallback",
+      "reply": "The AI service is temporarily unavailable. I'll use basic ordering to help you instead. I could not find a dish meeting all your constraints. Would you like to try a different cuisine or delivery time?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 22,
+      "success": true,
+      "violations": [],
+      "calls": 5,
+      "latency_ms": 9393,
+      "mode": "gemini",
+      "usage": {
+        "inputTokens": 8119,
+        "inputTokenDetails": {
+          "noCacheTokens": 8119,
+          "cacheReadTokens": 0
+        },
+        "outputTokens": 163,
+        "outputTokenDetails": {
+          "textTokens": 163,
+          "reasoningTokens": 0
+        },
+        "totalTokens": 8282,
+        "reasoningTokens": 0,
+        "cachedInputTokens": 0
+      },
+      "reply": "I have added 2 portions of Hyderabadi Chicken Biryani (Large) from Masala Point 100 to your cart. \n\n**Order Summary:**\n- **Items:** 2x Hyderabadi Chicken Biryani (Large)\n- **Total:** ₹456\n- **Estimated Delivery Time:** 38 minutes\n\nWould you like to confirm this order?",
+      "checkout": "Order placed! Your order ID is b47f130a-db55-4cba-aba0-ad54ae14d1e7. You can follow its progress in Orders."
+    },
+    {
+      "id": 30,
+      "success": true,
+      "violations": [],
+      "calls": 5,
+      "latency_ms": 4712,
+      "mode": "gemini",
+      "usage": {
+        "inputTokens": 17235,
+        "inputTokenDetails": {
+          "noCacheTokens": 10788,
+          "cacheReadTokens": 6447
+        },
+        "outputTokens": 140,
+        "outputTokenDetails": {
+          "textTokens": 140,
+          "reasoningTokens": 0
+        },
+        "totalTokens": 17375,
+        "reasoningTokens": 0,
+        "cachedInputTokens": 6447
+      },
+      "reply": "Here is your order preview for Quinoa Salad from Green Express 30:\n\n- **Items:** 1x Quinoa Salad (₹338)\n- **Total:** ₹338\n- **Estimated Delivery Time:** 27 minutes\n\nWould you like to confirm this order?",
+      "checkout": "not requested"
+    }
+  ]
+}

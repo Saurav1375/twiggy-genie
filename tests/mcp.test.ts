@@ -209,3 +209,67 @@ describe("account authentication", () => {
     ).toBe(401);
   });
 });
+
+describe("verified chat cart edits", () => {
+  it("replaces a dish with a milder option and updates quantity before consent", async () => {
+    const userToken = await token();
+    const headers = {
+      Authorization: "Bearer " + userToken,
+      "Content-Type": "application/json",
+    };
+    const add = await fetch(base + "/api/tools/add_to_cart", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ dish_id: "D0001", quantity: 1 }),
+    });
+    expect(add.ok).toBe(true);
+    const initial = await add.json();
+    const messages: Array<{ role: string; content: string }> = [
+      { role: "user", content: "Swap the dosa for something less spicy" },
+    ];
+    async function chat() {
+      const response = await fetch(base + "/api/chat", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ messages }),
+      });
+      expect(response.ok).toBe(true);
+      const events = (await response.text())
+        .split("\n\n")
+        .filter(Boolean)
+        .map((chunk) => {
+          const [event, data] = chunk.split("\n");
+          return { event, data: JSON.parse(data.slice(6)) };
+        });
+      expect(
+        events.some(
+          (e) =>
+            e.event === "event: tool_result" &&
+            e.data.name === "preview_order" &&
+            e.data.result.ok,
+        ),
+      ).toBe(true);
+      return events
+        .filter((e) => e.event === "event: text")
+        .map((e) => e.data.text)
+        .join("");
+    }
+    const reply = await chat();
+    const swapped = await (await fetch(base + "/api/cart", { headers })).json();
+    expect(swapped.items).toHaveLength(1);
+    expect(swapped.items[0].id).not.toBe(initial.items[0].id);
+    expect(swapped.items[0].spice_level).toBeLessThan(
+      initial.items[0].spice_level,
+    );
+    messages.push(
+      { role: "assistant", content: reply },
+      { role: "user", content: "make it two" },
+    );
+    await chat();
+    const updated = await (await fetch(base + "/api/cart", { headers })).json();
+    expect(updated.items[0].quantity).toBe(2);
+    expect(
+      await (await fetch(base + "/api/orders", { headers })).json(),
+    ).toHaveLength(0);
+  });
+});
