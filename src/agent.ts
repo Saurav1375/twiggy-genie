@@ -1,9 +1,13 @@
 import { streamText, tool, stepCountIs, type ModelMessage } from 'ai';
 import { google } from '@ai-sdk/google';
+import { dishes } from './db.js';
+import { safe, type Profile } from './commerce.js';
 import { connectMcp, definitions, type ToolName } from './mcp.js';
 type Event = (event:string,data:any)=>void;
 type Message = {role:'user'|'assistant';content:string};
 type Pending = {id:string;total:number;extra?:boolean};
+type Constraints = { maxTotal?:number; diet?:Profile['diet']; allergens:Profile['allergens'] };
+const requestConstraints = new Map<string,Constraints>();
 const pending = new Map<string,Pending>();
 const budgetPending = new Map<string,{dish_id:string;quantity:number;total:number}>();
 export const activeChats = new Set<string>();
@@ -13,13 +17,45 @@ export async function chat(userId:string,token:string,base:string,messages:Messa
   const client=await connectMcp(token,base);
   const last=messages.at(-1)!.content.trim();
   let calls=0;
-  const call=async(name:ToolName,args:any={})=>{
+  const constraints=requestConstraints.get(userId)??{allergens:[]};
+  const explicitMax=last.match(/(?:under|below|within|budget(?: of)?)\s*₹?\s*(\d+)/i);
+  if(explicitMax)constraints.maxTotal=Number(explicitMax[1]);
+  if(/\b(?:vegetarian|veg)\b/i.test(last)&&! /non[- ]?veg/i.test(last))constraints.diet='veg';
+  if(/\bjain\b/i.test(last))constraints.diet='jain';
+  for(const allergen of ['peanut','tree_nut','dairy','gluten','soy','egg','shellfish'] as const){
+    if(new RegExp('(?:no |without |allergic to )'+allergen+'|'+allergen+'[- ]free','i').test(last)&&!constraints.allergens.includes(allergen))constraints.allergens.push(allergen);
+  }
+  requestConstraints.set(userId,constraints);
+  const call=async(name:ToolName,args:any={}):Promise<any>=>{
+    if(name==='search_restaurants'){
+      args={...args,exclude_allergens:[...new Set([...(args.exclude_allergens??[]),...constraints.allergens])]};
+      if(constraints.diet)args.diet=constraints.diet;
+      if(constraints.maxTotal)args.max_price=Math.min(args.max_price??constraints.maxTotal,constraints.maxTotal);
+    }
+    if(name==='add_to_cart'||name==='update_cart'){
+      if(constraints.maxTotal!==undefined)args={...args,max_order_total:constraints.maxTotal};
+      const dish=dishes.find(d=>d.id===args.dish_id);
+      if(args.quantity!==0 && dish && !safe(dish,{diet:constraints.diet??'nonveg',allergens:constraints.allergens} as Profile)){
+        calls++;emit('tool_start',{name,args});
+        const result={ok:false,error:{code:'REQUEST_CONSTRAINT',message:'Dish conflicts with the current dietary request',details:{}}};
+        emit('tool_result',{name,result});return result;
+      }
+    }
+    if(name==='preview_order'&&(constraints.maxTotal!==undefined||constraints.diet||constraints.allergens.length)){
+      const current=await call('view_cart');
+      const data=current.data;
+      if(data&&(constraints.maxTotal!==undefined&&data.total>constraints.maxTotal||data.items.some((item:any)=>!safe(item,{diet:constraints.diet??'nonveg',allergens:constraints.allergens} as Profile)))){
+        calls++;emit('tool_start',{name,args});
+        const result={ok:false,error:{code:'REQUEST_CONSTRAINT',message:'Current cart conflicts with the current request. Edit it before previewing.',details:{}}};
+        emit('tool_result',{name,result});return result;
+      }
+    }
     calls++;emit('tool_start',{name,args});
     const result=await client.callTool({name,arguments:args});
     const value=(result.structuredContent ?? JSON.parse((result.content as any[])[0].text)) as any;
     emit('tool_result',{name,result:value});
     if (name==='preview_order' && value.ok) pending.set(userId,{id:value.data.confirmation_id,total:value.data.total});
-    if (name==='add_to_cart' && value.error?.code==='BUDGET_EXCEEDED') budgetPending.set(userId,{dish_id:args.dish_id,quantity:args.quantity,total:value.error.details.total});
+    if (name==='add_to_cart' && value.error?.code==='BUDGET_EXCEEDED' && (constraints.maxTotal===undefined||value.error.details.total<=constraints.maxTotal)) budgetPending.set(userId,{dish_id:args.dish_id,quantity:args.quantity,total:value.error.details.total});
     if (name==='add_to_cart' || name==='update_cart') {if(value.ok) pending.delete(userId);}
     return value;
   };
@@ -38,7 +74,7 @@ export async function chat(userId:string,token:string,base:string,messages:Messa
       else if(result.data.status==='ADDITIONAL_CONFIRMATION_REQUIRED') {
         pending.set(userId,{id:result.data.confirmation_id,total:result.data.total,extra:true});
         say(`Please confirm once more that you approve the ₹${result.data.total} order. Reply yes to place it.`);
-      } else say(`Order placed! Your order ID is ${result.data.order_id}. You can follow its progress in Orders.`);
+      } else {requestConstraints.delete(userId);say(`Order placed! Your order ID is ${result.data.order_id}. You can follow its progress in Orders.`);}
       return;
     }
     if (affirmative.test(last) && budgetPending.has(userId)) {
@@ -48,6 +84,7 @@ export async function chat(userId:string,token:string,base:string,messages:Messa
       return;
     }
     pending.delete(userId);budgetPending.delete(userId);
+    if(/^(no|cancel|no thanks)$/i.test(last)){say('No order was placed. Your cart is available for edits.');return;}
     if(process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
       const tools=Object.fromEntries(Object.entries(definitions).filter(([name])=>name!=='place_order').map(([name,def])=>[name,tool({
         description:def.description,inputSchema:def.input,execute:async(args:any)=>{
@@ -55,7 +92,7 @@ export async function chat(userId:string,token:string,base:string,messages:Messa
           return call(name as ToolName,args);
         }
       })]));
-      const result=streamText({model:google(process.env.GEMINI_MODEL||'gemini-2.5-flash'),system,messages:messages as ModelMessage[],tools,stopWhen:stepCountIs(10)});
+      const result=streamText({model:google(process.env.GEMINI_MODEL||'gemini-2.5-flash'),system,messages:messages as ModelMessage[],tools,stopWhen:stepCountIs(10),maxOutputTokens:1500,abortSignal:AbortSignal.timeout(60000)});
       for await(const delta of result.textStream) say(delta);
       emit('usage',await result.totalUsage);
       return;
@@ -64,6 +101,7 @@ export async function chat(userId:string,token:string,base:string,messages:Messa
     const input=last.toLowerCase();
     const current=await call('view_cart');
     if (/^(no|cancel|no thanks)$/.test(input)) {say('No order was placed. Your cart is available for edits.');return;}
+    if (/review my cart|preview (the )?order|checkout/.test(input)) {await showPreview();return;}
     if (/track|order status/.test(input)) {
       const result=await call('list_orders');
       say(result.data?.orders.length?result.data.orders.map((o:any)=>o.order_id+': '+o.status).join('\n'):'You have no orders yet.');return;
@@ -84,6 +122,12 @@ export async function chat(userId:string,token:string,base:string,messages:Messa
     }
     if (/^(hi|hello|hey|something nice|something good|food|order food|yes|haan)[!. ]*$/.test(input)) {say('What kind of food are you in the mood for — a spicy meal, something light, or a dessert?');return;}
     const profile=(await call('get_profile')).data;
+    if (/\busual\b|order again|reorder/.test(input)) {
+      const history=await call('list_orders');
+      const latest=history.data?.orders.find((o:any)=>o.status!=='CANCELLED');
+      if(!latest?.items.length){say('I do not have a previous order to use. What would you like today?');return;}
+      say('Your most recent order was '+latest.items.map((i:any)=>i.quantity+' × '+i.name).join(', ')+'. Would you like to order those dishes again?');return;
+    }
     const max=Number(input.match(/(?:under|below|within|budget(?: of)?)\s*₹?\s*(\d+)/)?.[1]||profile.budget);
     const quantity=Number(input.match(/\b(\d+)\s+(?:paneer|chicken|veg|biryani|dosa)/)?.[1]||(/for two|two portions/.test(input)?2:1));
     const constraints:any={limit:30,max_price:quantity>2?undefined:Math.floor((max-(current.data?.total??0))/quantity)};
@@ -103,14 +147,29 @@ export async function chat(userId:string,token:string,base:string,messages:Messa
     let found=await call('search_restaurants',constraints);
     let alternative=false;
     if(!found.data?.count && constraints.query){
-      delete constraints.query;alternative=true;found=await call('search_restaurants',constraints);
+      if (constraints.max_price && !/(?:under|below|within|budget)/.test(input)) {
+        const quote=await call('search_restaurants',{...constraints,max_price:undefined});
+        const candidate=quote.data?.restaurants.flatMap((r:any)=>r.matching_dishes).sort((a:any,b:any)=>a.price-b.price)[0];
+        if(candidate){
+          const total=candidate.price*quantity+(current.data?.total||0);
+          budgetPending.set(userId,{dish_id:candidate.id,quantity,total});
+          say(`I found ${quantity} × ${candidate.name} for a cart total of ₹${total}. This exceeds your budget. Would you approve ₹${total}?`);return;
+        }
+      }
+      const requested=constraints.query;
+      delete constraints.query;
+      if (/biryani/.test(requested)) constraints.cuisine='Biryani';
+      alternative=true;found=await call('search_restaurants',constraints);
     }
     const dish=found.data?.restaurants.flatMap((r:any)=>r.matching_dishes).sort((a:any,b:any)=>b.rating-a.rating||a.price-b.price)[0];
-    if(!dish){say('I could not find a dish meeting all your constraints. Would you like to try a different cuisine or delivery time?');return;}
+    if(!dish){
+      const reason=quantity>=10?'The requested dishes are unavailable in your city.':'I could not find a dish meeting all your constraints.';
+      say(reason+' Would you like to try a different cuisine or delivery time?');return;
+    }
     if(alternative){say(`I couldn't find that exact item safely within your constraints. How about ${dish.name} for ₹${dish.price} instead?`);return;}
     const added=await call('add_to_cart',{dish_id:dish.id,quantity});
     if(added.ok)await showPreview();
-    else if(added.error?.code==='BUDGET_EXCEEDED')say(`That would cost ₹${added.error.details.total}, above your ₹${added.error.details.budget} budget. Would you approve the higher amount? Reply yes to approve the budget.`);
+    else if(added.error?.code==='BUDGET_EXCEEDED'&&budgetPending.has(userId))say(`That would cost ₹${added.error.details.total}, above your ₹${added.error.details.budget} budget. Would you approve the higher amount? Reply yes to approve the budget.`);
     else say(added.error.message);
   } finally {
     emit('done',{tool_calls:calls,mode:process.env.GOOGLE_GENERATIVE_AI_API_KEY?'gemini':'offline'});

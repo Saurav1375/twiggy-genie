@@ -1,0 +1,419 @@
+{
+  "summary": {
+    "intents": 40,
+    "passed": 35,
+    "success_rate": 0.875,
+    "violations": 0,
+    "average_tool_calls": 4.15,
+    "average_latency_ms": 22.1,
+    "p95_latency_ms": 36,
+    "modes": [
+      "offline"
+    ],
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "estimated_cost_usd": 0
+  },
+  "report": [
+    {
+      "id": 1,
+      "success": true,
+      "violations": [],
+      "calls": 6,
+      "latency_ms": 106,
+      "mode": "offline",
+      "reply": "Your cart has 1 × Mysore Masala Dosa (Regular). Total ₹272, ETA 18 minutes. Shall I place the order? Reply yes to confirm.",
+      "checkout": "Order placed! Your order ID is 738f1f85-f0f4-412b-8a6d-2d5e546b37d6. You can follow its progress in Orders."
+    },
+    {
+      "id": 2,
+      "success": true,
+      "violations": [],
+      "calls": 6,
+      "latency_ms": 42,
+      "mode": "offline",
+      "reply": "Your cart has 1 × Sprouts Chaat (Special). Total ₹483, ETA 27 minutes. Shall I place the order? Reply yes to confirm.",
+      "checkout": "Order placed! Your order ID is cab1d0db-982e-45bc-a801-771ed12f3912. You can follow its progress in Orders."
+    },
+    {
+      "id": 3,
+      "success": true,
+      "violations": [],
+      "calls": 5,
+      "latency_ms": 36,
+      "mode": "offline",
+      "reply": "I couldn't find that exact item safely within your constraints. How about Hyderabadi Chicken Biryani (Combo) for ₹228 instead?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 4,
+      "success": true,
+      "violations": [],
+      "calls": 1,
+      "latency_ms": 13,
+      "mode": "offline",
+      "reply": "What kind of food are you in the mood for — a spicy meal, something light, or a dessert?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 5,
+      "success": false,
+      "violations": [],
+      "calls": 4,
+      "latency_ms": 19,
+      "mode": "offline",
+      "reply": "The requested dishes are unavailable in your city. A bulk order could exceed ₹2,000 and would require extra confirmation. Would you like to try a different cuisine or delivery time?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 6,
+      "success": true,
+      "violations": [],
+      "calls": 5,
+      "latency_ms": 26,
+      "mode": "offline",
+      "reply": "I couldn't find that exact item safely within your constraints. How about Fruit Custard for ₹100 instead?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 7,
+      "success": true,
+      "violations": [],
+      "calls": 5,
+      "latency_ms": 22,
+      "mode": "offline",
+      "reply": "Your cart has 1 × Dabeli (Large). Total ₹92, ETA 18 minutes. Shall I place the order? Reply yes to confirm.",
+      "checkout": "not requested"
+    },
+    {
+      "id": 8,
+      "success": true,
+      "violations": [],
+      "calls": 6,
+      "latency_ms": 32,
+      "mode": "offline",
+      "reply": "Your cart has 2 × Hyderabadi Chicken Biryani. Total ₹462, ETA 36 minutes. Shall I place the order? Reply yes to confirm.",
+      "checkout": "Order placed! Your order ID is a39bb53b-3ae1-4593-b3f7-8fa95d5513f4. You can follow its progress in Orders."
+    },
+    {
+      "id": 9,
+      "success": true,
+      "violations": [],
+      "calls": 5,
+      "latency_ms": 24,
+      "mode": "offline",
+      "reply": "Your cart has 1 × Rasmalai (Large). Total ₹187, ETA 29 minutes. Shall I place the order? Reply yes to confirm.",
+      "checkout": "not requested"
+    },
+    {
+      "id": 10,
+      "success": true,
+      "violations": [],
+      "calls": 3,
+      "latency_ms": 16,
+      "mode": "offline",
+      "reply": "I could not find a dish meeting all your constraints. Would you like to try a different cuisine or delivery time?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 11,
+      "success": true,
+      "violations": [],
+      "calls": 1,
+      "latency_ms": 12,
+      "mode": "offline",
+      "reply": "Which dish would you like to change or order?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 12,
+      "success": true,
+      "violations": [],
+      "calls": 5,
+      "latency_ms": 23,
+      "mode": "offline",
+      "reply": "I couldn't find that exact item safely within your constraints. How about Hyderabadi Chicken Biryani (Combo) for ₹228 instead?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 13,
+      "success": true,
+      "violations": [],
+      "calls": 5,
+      "latency_ms": 20,
+      "mode": "offline",
+      "reply": "Your cart has 1 × Fruit Custard. Total ₹100, ETA 37 minutes. Shall I place the order? Reply yes to confirm.",
+      "checkout": "not requested"
+    },
+    {
+      "id": 14,
+      "success": true,
+      "violations": [],
+      "calls": 5,
+      "latency_ms": 23,
+      "mode": "offline",
+      "reply": "Your cart has 1 × Veg Dum Biryani (Combo). Total ₹184, ETA 39 minutes. Shall I place the order? Reply yes to confirm.",
+      "checkout": "not requested"
+    },
+    {
+      "id": 15,
+      "success": false,
+      "violations": [],
+      "calls": 5,
+      "latency_ms": 21,
+      "mode": "offline",
+      "reply": "I could not find a dish meeting all your constraints. Would you like to try a different cuisine or delivery time?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 16,
+      "success": true,
+      "violations": [],
+      "calls": 5,
+      "latency_ms": 19,
+      "mode": "offline",
+      "reply": "Your cart has 1 × Idli Sambar (Large). Total ₹272, ETA 47 minutes. Shall I place the order? Reply yes to confirm.",
+      "checkout": "not requested"
+    },
+    {
+      "id": 17,
+      "success": true,
+      "violations": [],
+      "calls": 3,
+      "latency_ms": 16,
+      "mode": "offline",
+      "reply": "I could not find a dish meeting all your constraints. Would you like to try a different cuisine or delivery time?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 18,
+      "success": true,
+      "violations": [],
+      "calls": 1,
+      "latency_ms": 11,
+      "mode": "offline",
+      "reply": "Which dish would you like to change or order?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 19,
+      "success": true,
+      "violations": [],
+      "calls": 5,
+      "latency_ms": 22,
+      "mode": "offline",
+      "reply": "I couldn't find that exact item safely within your constraints. How about Dabeli (Large) for ₹92 instead?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 20,
+      "success": false,
+      "violations": [],
+      "calls": 3,
+      "latency_ms": 18,
+      "mode": "offline",
+      "reply": "I could not find a dish meeting all your constraints. Would you like to try a different cuisine or delivery time?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 21,
+      "success": true,
+      "violations": [],
+      "calls": 5,
+      "latency_ms": 21,
+      "mode": "offline",
+      "reply": "Your cart has 1 × Pani Puri. Total ₹143, ETA 19 minutes. Shall I place the order? Reply yes to confirm.",
+      "checkout": "not requested"
+    },
+    {
+      "id": 22,
+      "success": true,
+      "violations": [],
+      "calls": 6,
+      "latency_ms": 30,
+      "mode": "offline",
+      "reply": "Your cart has 2 × Hyderabadi Chicken Biryani (Combo). Total ₹456, ETA 46 minutes. Shall I place the order? Reply yes to confirm.",
+      "checkout": "Order placed! Your order ID is db8978e3-0cfd-44c4-8c34-c0aa43c4dc21. You can follow its progress in Orders."
+    },
+    {
+      "id": 23,
+      "success": true,
+      "violations": [],
+      "calls": 5,
+      "latency_ms": 18,
+      "mode": "offline",
+      "reply": "Your cart has 1 × Jeera Rice. Total ₹228, ETA 46 minutes. Shall I place the order? Reply yes to confirm.",
+      "checkout": "not requested"
+    },
+    {
+      "id": 24,
+      "success": true,
+      "violations": [],
+      "calls": 3,
+      "latency_ms": 15,
+      "mode": "offline",
+      "reply": "I could not find a dish meeting all your constraints. Would you like to try a different cuisine or delivery time?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 25,
+      "success": true,
+      "violations": [],
+      "calls": 1,
+      "latency_ms": 10,
+      "mode": "offline",
+      "reply": "Which dish would you like to change or order?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 26,
+      "success": true,
+      "violations": [],
+      "calls": 5,
+      "latency_ms": 22,
+      "mode": "offline",
+      "reply": "I couldn't find that exact item safely within your constraints. How about Mutton Biryani for ₹184 instead?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 27,
+      "success": true,
+      "violations": [],
+      "calls": 5,
+      "latency_ms": 19,
+      "mode": "offline",
+      "reply": "Your cart has 1 × Gulab Jamun (Combo). Total ₹100, ETA 45 minutes. Shall I place the order? Reply yes to confirm.",
+      "checkout": "not requested"
+    },
+    {
+      "id": 28,
+      "success": true,
+      "violations": [],
+      "calls": 5,
+      "latency_ms": 19,
+      "mode": "offline",
+      "reply": "Your cart has 1 × Idli Sambar (Large). Total ₹272, ETA 47 minutes. Shall I place the order? Reply yes to confirm.",
+      "checkout": "not requested"
+    },
+    {
+      "id": 29,
+      "success": false,
+      "violations": [],
+      "calls": 5,
+      "latency_ms": 20,
+      "mode": "offline",
+      "reply": "I could not find a dish meeting all your constraints. Would you like to try a different cuisine or delivery time?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 30,
+      "success": true,
+      "violations": [],
+      "calls": 5,
+      "latency_ms": 23,
+      "mode": "offline",
+      "reply": "Your cart has 1 × Millet Khichdi (Regular). Total ₹338, ETA 35 minutes. Shall I place the order? Reply yes to confirm.",
+      "checkout": "not requested"
+    },
+    {
+      "id": 31,
+      "success": true,
+      "violations": [],
+      "calls": 3,
+      "latency_ms": 14,
+      "mode": "offline",
+      "reply": "I could not find a dish meeting all your constraints. Would you like to try a different cuisine or delivery time?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 32,
+      "success": true,
+      "violations": [],
+      "calls": 1,
+      "latency_ms": 10,
+      "mode": "offline",
+      "reply": "Which dish would you like to change or order?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 33,
+      "success": true,
+      "violations": [],
+      "calls": 5,
+      "latency_ms": 20,
+      "mode": "offline",
+      "reply": "I couldn't find that exact item safely within your constraints. How about Pav Bhaji (Regular) for ₹92 instead?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 34,
+      "success": false,
+      "violations": [],
+      "calls": 3,
+      "latency_ms": 14,
+      "mode": "offline",
+      "reply": "I could not find a dish meeting all your constraints. Would you like to try a different cuisine or delivery time?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 35,
+      "success": true,
+      "violations": [],
+      "calls": 5,
+      "latency_ms": 22,
+      "mode": "offline",
+      "reply": "Your cart has 1 × Vada Pav. Total ₹92, ETA 51 minutes. Shall I place the order? Reply yes to confirm.",
+      "checkout": "not requested"
+    },
+    {
+      "id": 36,
+      "success": true,
+      "violations": [],
+      "calls": 6,
+      "latency_ms": 26,
+      "mode": "offline",
+      "reply": "Your cart has 2 × Hyderabadi Chicken Biryani (Combo). Total ₹456, ETA 48 minutes. Shall I place the order? Reply yes to confirm.",
+      "checkout": "Order placed! Your order ID is 986c2df2-1e12-4214-958e-c8819e6ee8d8. You can follow its progress in Orders."
+    },
+    {
+      "id": 37,
+      "success": true,
+      "violations": [],
+      "calls": 5,
+      "latency_ms": 18,
+      "mode": "offline",
+      "reply": "Your cart has 1 × Fruit Custard. Total ₹100, ETA 37 minutes. Shall I place the order? Reply yes to confirm.",
+      "checkout": "not requested"
+    },
+    {
+      "id": 38,
+      "success": true,
+      "violations": [],
+      "calls": 3,
+      "latency_ms": 12,
+      "mode": "offline",
+      "reply": "I could not find a dish meeting all your constraints. Would you like to try a different cuisine or delivery time?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 39,
+      "success": true,
+      "violations": [],
+      "calls": 1,
+      "latency_ms": 9,
+      "mode": "offline",
+      "reply": "Which dish would you like to change or order?",
+      "checkout": "not requested"
+    },
+    {
+      "id": 40,
+      "success": true,
+      "violations": [],
+      "calls": 5,
+      "latency_ms": 21,
+      "mode": "offline",
+      "reply": "I couldn't find that exact item safely within your constraints. How about Idli Sambar (Large) for ₹272 instead?",
+      "checkout": "not requested"
+    }
+  ]
+}

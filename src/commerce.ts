@@ -127,7 +127,7 @@ function validateCart(u: User, items: Item[], budget: number) {
   return view;
 }
 export async function cart(id: string) { return cartView(await user(id)); }
-export async function editCart(id: string, dishId: string, quantity: number, mode: 'add'|'set', budgetOverride?: number, replaceId?: string) {
+export async function editCart(id: string, dishId: string, quantity: number, mode: 'add'|'set', budgetOverride?: number, replaceId?: string, maxOrderTotal?: number) {
   return transaction(async tx => {
     const u = await user(id,tx,true);
     const existing = u.cart.find(i => i.dish_id === dishId)?.quantity ?? 0;
@@ -136,7 +136,7 @@ export async function editCart(id: string, dishId: string, quantity: number, mod
     const items = u.cart.filter(i=>i.dish_id!==dishId && i.dish_id!==replaceId);
     if (amount) items.push({dish_id:dishId,quantity:amount});
     const budget = budgetOverride ?? u.budget_override ?? u.profile.budget;
-    const view = validateCart(u,items,budget);
+    const view = validateCart(u,items,Math.min(budget,maxOrderTotal ?? budget));
     await tx.query('UPDATE users SET cart=$2,revision=revision+1,budget_override=$3 WHERE id=$1',[id,JSON.stringify(items),budgetOverride ?? u.budget_override]);
     return {...view,budget,revision:u.revision+1};
   });
@@ -173,7 +173,7 @@ export async function place(id: string, confirmationId: string) {
 const statuses = ['PLACED','ACCEPTED','PREPARING','OUT_FOR_DELIVERY','DELIVERED'];
 function orderView(r: Row) {
   const seconds = (Date.now()-new Date(r.created_at).getTime())/1000;
-  return {order_id:r.id,...r.data,created_at:r.created_at,status:r.cancelled?'CANCELLED':statuses[Math.min(4,Math.max(0,Math.floor(seconds/15)))]};
+  return {order_id:r.id,...r.data,created_at:new Date(r.created_at).toISOString(),status:r.cancelled?'CANCELLED':statuses[Math.min(4,Math.max(0,Math.floor(seconds/15)))]};
 }
 export async function orders(id: string) {
   const {rows} = await db.query('SELECT * FROM orders WHERE user_id=$1 ORDER BY created_at DESC',[id]);
